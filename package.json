@@ -1,5 +1,5 @@
 {
-  "name": "nestar",
+  "name": "golden-ticket",
   "version": "0.0.1",
   "description": "",
   "author": "",
@@ -36,6 +36,7 @@
     "@nestjs/platform-ws": "^10.2.10",
     "@nestjs/schedule": "^4.0.0",
     "@nestjs/websockets": "^10.2.10",
+    "axios": "^1.18.0",
     "bcryptjs": "^2.4.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.0",

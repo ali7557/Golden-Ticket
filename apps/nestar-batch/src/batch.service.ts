@@ -68,6 +68,6 @@ export class BatchService {
 	}
 
 	getHello(): string {
-		return 'Welcome to Nestar BATCH Server!';
+		return 'Welcome to Golden Ticket BATCH Server!';
 	}
 }
