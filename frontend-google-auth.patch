@@ -1,0 +1,585 @@
+diff --git a/apollo/user/mutation.ts b/apollo/user/mutation.ts
+index 59b8269..1923204 100644
+--- a/apollo/user/mutation.ts
++++ b/apollo/user/mutation.ts
+@@ -61,6 +61,26 @@ export const LOGIN = gql`
+ 	}
+ `;
+ 
++export const GOOGLE_LOGIN = gql`
++	mutation GoogleLogin($input: GoogleLoginInput!) {
++		googleLogin(input: $input) {
++			requiresNickname
++			signupTicket
++			member {
++				accessToken
++			}
++		}
++	}
++`;
++
++export const COMPLETE_GOOGLE_SIGNUP = gql`
++	mutation CompleteGoogleSignup($input: CompleteGoogleSignupInput!) {
++		completeGoogleSignup(input: $input) {
++			accessToken
++		}
++	}
++`;
++
+ export const UPDATE_MEMBER = gql`
+ 	mutation UpdateMember($input: MemberUpdate!) {
+ 		updateMember(input: $input) {
+diff --git a/global.d.ts b/global.d.ts
+index bfa30db..5560ad9 100644
+--- a/global.d.ts
++++ b/global.d.ts
+@@ -5,4 +5,33 @@ declare module "*.css";
+ // Swiper CSS modules
+ declare module 'swiper/css';
+ declare module 'swiper/css/pagination';
+-declare module 'swiper/css/navigation';
+\ No newline at end of file
++declare module 'swiper/css/navigation';
++
++interface GoogleCredentialResponse {
++	credential?: string;
++}
++
++interface GoogleIdConfiguration {
++	client_id: string;
++	callback: (response: GoogleCredentialResponse) => void;
++	ux_mode?: 'popup' | 'redirect';
++}
++
++interface GoogleButtonConfiguration {
++	theme?: 'outline' | 'filled_blue' | 'filled_black';
++	size?: 'large' | 'medium' | 'small';
++	text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
++	shape?: 'rectangular' | 'pill' | 'circle' | 'square';
++	width?: number;
++}
++
++interface Window {
++	google?: {
++		accounts: {
++			id: {
++				initialize: (configuration: GoogleIdConfiguration) => void;
++				renderButton: (parent: HTMLElement, configuration: GoogleButtonConfiguration) => void;
++			};
++		};
++	};
++}
+diff --git a/libs/auth/index.ts b/libs/auth/index.ts
+index 5db0688..16d27d7 100644
+--- a/libs/auth/index.ts
++++ b/libs/auth/index.ts
+@@ -3,7 +3,11 @@ import { initializeApollo } from '../../apollo/client';
+ import { userVar } from '../../apollo/store';
+ import { CustomJwtPayload } from '../types/customJwtPayload';
+ import { sweetMixinErrorAlert } from '../sweetAlert';
+-import { LOGIN, SIGN_UP } from '../../apollo/user/mutation';
++import { COMPLETE_GOOGLE_SIGNUP, GOOGLE_LOGIN, LOGIN, SIGN_UP } from '../../apollo/user/mutation';
++
++export type GoogleLoginResult =
++	| { requiresNickname: false }
++	| { requiresNickname: true; signupTicket: string };
+ 
+ export function getJwtToken(): any {
+ 	if (typeof window !== 'undefined') {
+@@ -153,6 +157,65 @@ export const updateUserInfo = (jwtToken: any) => {
+ 	});
+ };
+ 
++const getAuthErrorMessage = (err: any): string =>
++	err?.graphQLErrors?.[0]?.message ?? err?.networkError?.message ?? err?.message ?? 'Google authentication failed.';
++
++const applyAuthenticatedToken = (jwtToken: string): void => {
++	if (!jwtToken) throw new Error('Google authentication did not return an access token.');
++	updateStorage({ jwtToken });
++	updateUserInfo(jwtToken);
++};
++
++export const logInWithGoogle = async (idToken: string): Promise<GoogleLoginResult> => {
++	if (!idToken) throw new Error('Google authentication did not return an ID token.');
++	const apolloClient = await initializeApollo();
++
++	try {
++		const result = await apolloClient.mutate({
++			mutation: GOOGLE_LOGIN,
++			variables: { input: { idToken } },
++			fetchPolicy: 'network-only',
++			context: { suppressGlobalErrorAlert: true },
++		});
++		const payload = result?.data?.googleLogin;
++		const accessToken = payload?.member?.accessToken;
++
++		if (accessToken) {
++			applyAuthenticatedToken(accessToken);
++			return { requiresNickname: false };
++		}
++
++		if (payload?.requiresNickname === true && payload?.signupTicket) {
++			return { requiresNickname: true, signupTicket: payload.signupTicket };
++		}
++
++		throw new Error('Google authentication returned an invalid response.');
++	} catch (err: any) {
++		throw new Error(getAuthErrorMessage(err));
++	}
++};
++
++export const completeGoogleSignUp = async (signupTicket: string, memberNick: string): Promise<void> => {
++	const trimmedNick = memberNick.trim();
++	if (!signupTicket) throw new Error('Google signup session is missing or expired.');
++	if (trimmedNick.length < 3 || trimmedNick.length > 12) {
++		throw new Error('Nickname must contain between 3 and 12 characters.');
++	}
++	const apolloClient = await initializeApollo();
++
++	try {
++		const result = await apolloClient.mutate({
++			mutation: COMPLETE_GOOGLE_SIGNUP,
++			variables: { input: { signupTicket, memberNick: trimmedNick } },
++			fetchPolicy: 'network-only',
++			context: { suppressGlobalErrorAlert: true },
++		});
++		applyAuthenticatedToken(result?.data?.completeGoogleSignup?.accessToken);
++	} catch (err: any) {
++		throw new Error(getAuthErrorMessage(err));
++	}
++};
++
+ export const logOut = () => {
+ 	deleteStorage();
+ 	deleteUserInfo();
+diff --git a/pages/account/join.tsx b/pages/account/join.tsx
+index c9525be..1f771b2 100644
+--- a/pages/account/join.tsx
++++ b/pages/account/join.tsx
+@@ -1,12 +1,12 @@
+-import React, { FormEvent, useCallback, useState } from 'react';
++import React, { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+ import { NextPage } from 'next';
++import Script from 'next/script';
+ import useDeviceDetect from '../../libs/hooks/useDeviceDetect';
+ import withLayoutBasic from '../../libs/components/layout/LayoutBasic';
+-import { Box, Button, Checkbox, FormControlLabel, Stack } from '@mui/material';
+-import GoogleIcon from '@mui/icons-material/Google';
++import { Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, Stack } from '@mui/material';
+ import TelegramIcon from '@mui/icons-material/Telegram';
+ import { useRouter } from 'next/router';
+-import { logIn, signUp } from '../../libs/auth';
++import { completeGoogleSignUp, logIn, logInWithGoogle, signUp } from '../../libs/auth';
+ import { sweetMixinErrorAlert } from '../../libs/sweetAlert';
+ import { serverSideTranslations } from 'next-i18next/serverSideTranslations';
+ 
+@@ -17,12 +17,23 @@ export const getStaticProps = async ({ locale }: any) => ({
+ });
+ 
+ const features = ['Find Scholarships', 'Explore Countries', 'Meet Mentors', 'Save Opportunities'];
++const googleClientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? '';
++
++const getSafeRedirectTarget = (referrer: string | string[] | undefined): string =>
++	typeof referrer === 'string' && referrer.startsWith('/') && !referrer.startsWith('//') ? referrer : '/';
+ 
+ const Join: NextPage = () => {
+ 	const router = useRouter();
+ 	const device = useDeviceDetect();
+ 	const [input, setInput] = useState({ nick: '', password: '', phone: '', type: 'USER' });
+ 	const [loginView, setLoginView] = useState<boolean>(true);
++	const [googleScriptReady, setGoogleScriptReady] = useState(false);
++	const [googleScriptFailed, setGoogleScriptFailed] = useState(false);
++	const [googleBusy, setGoogleBusy] = useState(false);
++	const [googleSignupTicket, setGoogleSignupTicket] = useState('');
++	const [googleNickname, setGoogleNickname] = useState('');
++	const googleButtonRefs = useRef<Array<HTMLDivElement | null>>([]);
++	const googleRequestInFlight = useRef(false);
+ 
+ 	/** HANDLERS **/
+ 	const viewChangeHandler = (state: boolean) => {
+@@ -61,14 +72,101 @@ const Join: NextPage = () => {
+ 		void doSignUp();
+ 	};
+ 
+-	const googleLoginHandler = () => console.log('Google login coming next');
++	const redirectAfterAuth = useCallback(async () => {
++		await router.push(getSafeRedirectTarget(router.query.referrer));
++	}, [router]);
++
++	const googleCredentialHandler = useCallback(async (response: GoogleCredentialResponse) => {
++		if (googleRequestInFlight.current) return;
++		if (!response.credential) {
++			await sweetMixinErrorAlert('Google did not return a valid sign-in credential.');
++			return;
++		}
++
++		googleRequestInFlight.current = true;
++		setGoogleBusy(true);
++		try {
++			const result = await logInWithGoogle(response.credential);
++			if (result.requiresNickname) {
++				setGoogleNickname('');
++				setGoogleSignupTicket(result.signupTicket);
++				return;
++			}
++			await redirectAfterAuth();
++		} catch (err: any) {
++			await sweetMixinErrorAlert(err.message ?? 'Google authentication failed.');
++		} finally {
++			googleRequestInFlight.current = false;
++			setGoogleBusy(false);
++		}
++	}, [redirectAfterAuth]);
++
++	useEffect(() => {
++		if (!googleScriptReady || !googleClientId || !window.google?.accounts?.id) return;
++
++		window.google.accounts.id.initialize({
++			client_id: googleClientId,
++			callback: (response) => void googleCredentialHandler(response),
++			ux_mode: 'popup',
++		});
++
++		googleButtonRefs.current.forEach((container) => {
++			if (!container) return;
++			container.replaceChildren();
++			const measuredWidth = Math.floor(container.getBoundingClientRect().width);
++			window.google?.accounts.id.renderButton(container, {
++				theme: 'outline',
++				size: 'large',
++				text: 'continue_with',
++				shape: 'rectangular',
++				width: Math.min(400, Math.max(200, measuredWidth)),
++			});
++		});
++	}, [googleCredentialHandler, googleScriptReady, loginView]);
++
++	const closeGoogleNicknameDialog = () => {
++		if (googleBusy) return;
++		setGoogleSignupTicket('');
++		setGoogleNickname('');
++	};
++
++	const completeGoogleNickname = async (event: FormEvent<HTMLFormElement>) => {
++		event.preventDefault();
++		const trimmedNickname = googleNickname.trim();
++		if (trimmedNickname.length < 3 || trimmedNickname.length > 12) {
++			await sweetMixinErrorAlert('Nickname must contain between 3 and 12 characters.');
++			return;
++		}
++
++		setGoogleBusy(true);
++		try {
++			await completeGoogleSignUp(googleSignupTicket, trimmedNickname);
++			setGoogleSignupTicket('');
++			setGoogleNickname('');
++			await redirectAfterAuth();
++		} catch (err: any) {
++			await sweetMixinErrorAlert(err.message ?? 'Google signup failed.');
++		} finally {
++			setGoogleBusy(false);
++		}
++	};
++
+ 	const telegramLoginHandler = () => console.log('Telegram login coming next');
+ 
+-	const SocialButtons = () => (
++	const SocialButtons = ({ buttonIndex }: { buttonIndex: number }) => (
+ 		<Box className={'social-login-group'}>
+-			<Button className={'social-login-button'} type="button" onClick={googleLoginHandler} startIcon={<GoogleIcon />}>
+-				Continue with Google
+-			</Button>
++			<Box className={`google-login-slot ${googleBusy ? 'is-busy' : ''}`}>
++				<div
++					className={'google-login-button'}
++					ref={(element) => { googleButtonRefs.current[buttonIndex] = element; }}
++					aria-label="Continue with Google"
++				/>
++				{(!googleClientId || googleScriptFailed || !googleScriptReady) && (
++					<Button className={'social-login-button google-login-fallback'} type="button" disabled>
++						{!googleClientId || googleScriptFailed ? 'Google sign-in unavailable' : 'Loading Google sign-in...'}
++					</Button>
++				)}
++			</Box>
+ 			<Button className={'social-login-button'} type="button" onClick={telegramLoginHandler} startIcon={<TelegramIcon />}>
+ 				Continue with Telegram
+ 			</Button>
+@@ -77,6 +175,19 @@ const Join: NextPage = () => {
+ 
+ 	return (
+ 		<Stack className={`join-page ${device === 'mobile' ? 'is-mobile' : ''}`}>
++			<Script
++				id="google-identity-services"
++				src="https://accounts.google.com/gsi/client"
++				strategy="afterInteractive"
++				onReady={() => {
++					setGoogleScriptFailed(false);
++					setGoogleScriptReady(true);
++				}}
++				onError={() => {
++					setGoogleScriptReady(false);
++					setGoogleScriptFailed(true);
++				}}
++			/>
+ 			<Stack className={'auth-shell'}>
+ 				<Box className={'mobile-auth-brand'}>
+ 					<img src="/img/logo/golden-ticket-logo.png" alt="Golden Ticket" />
+@@ -109,7 +220,7 @@ const Join: NextPage = () => {
+ 						<form onSubmit={loginSubmitHandler}>
+ 							<h1>Welcome back</h1>
+ 							<p className={'auth-subtitle'}>Continue your scholarship journey.</p>
+-							<SocialButtons />
++							<SocialButtons buttonIndex={0} />
+ 							<div className={'auth-divider'}><span>OR</span></div>
+ 
+ 							<Box className={'auth-fields'}>
+@@ -159,7 +270,7 @@ const Join: NextPage = () => {
+ 						<form onSubmit={signUpSubmitHandler}>
+ 							<h1>Create your account</h1>
+ 							<p className={'auth-subtitle'}>Start your global scholarship journey.</p>
+-							<SocialButtons />
++							<SocialButtons buttonIndex={1} />
+ 							<div className={'auth-divider'}><span>OR</span></div>
+ 
+ 							<Box className={'auth-fields signup-fields'}>
+@@ -256,6 +367,44 @@ const Join: NextPage = () => {
+ 					</Box>
+ 				</Box>
+ 			</Stack>
++
++			<Dialog
++				open={Boolean(googleSignupTicket)}
++				onClose={closeGoogleNicknameDialog}
++				PaperProps={{ className: 'google-nickname-dialog' }}
++				aria-labelledby="google-nickname-title"
++			>
++				<form onSubmit={completeGoogleNickname}>
++					<DialogTitle id="google-nickname-title">Choose your Golden Ticket nickname</DialogTitle>
++					<DialogContent className={'google-nickname-content'}>
++						<p>Your Google account is verified. Pick a nickname to finish creating your account.</p>
++						<label>
++							<span>Nickname</span>
++							<input
++								type="text"
++								value={googleNickname}
++								onChange={(event) => setGoogleNickname(event.target.value)}
++								minLength={3}
++								maxLength={12}
++								autoComplete="username"
++								autoFocus
++								required
++							/>
++							<small>Use 3?12 characters.</small>
++						</label>
++					</DialogContent>
++					<DialogActions className={'google-nickname-actions'}>
++						<Button type="button" onClick={closeGoogleNicknameDialog} disabled={googleBusy}>Cancel</Button>
++						<Button
++							type="submit"
++							variant="contained"
++							disabled={googleBusy || googleNickname.trim().length < 3 || googleNickname.trim().length > 12}
++						>
++							{googleBusy ? 'Creating account...' : 'Continue'}
++						</Button>
++					</DialogActions>
++				</form>
++			</Dialog>
+ 		</Stack>
+ 	);
+ };
+diff --git a/scss/mobile/main.scss b/scss/mobile/main.scss
+index 76df689..55cf86f 100644
+--- a/scss/mobile/main.scss
++++ b/scss/mobile/main.scss
+@@ -1344,6 +1344,37 @@
+       flex-direction: column;
+       gap: 9px;
+ 
++      .google-login-slot {
++        position: relative;
++        width: 100%;
++        min-height: 44px;
++        display: flex;
++        align-items: center;
++        justify-content: center;
++
++        &.is-busy {
++          opacity: 0.62;
++          pointer-events: none;
++        }
++      }
++
++      .google-login-button {
++        width: 100%;
++        min-height: 44px;
++        display: flex;
++        align-items: center;
++        justify-content: center;
++
++        iframe {
++          max-width: 100%;
++        }
++      }
++
++      .google-login-fallback.MuiButton-root {
++        position: absolute;
++        inset: 0;
++      }
++
+       .social-login-button.MuiButton-root {
+         position: relative;
+         width: 100%;
+@@ -2006,6 +2037,25 @@
+   }
+ }
+ 
++@media (max-width: 600px) {
++  .google-nickname-dialog.MuiDialog-paper {
++    margin: 14px;
++
++    .MuiDialogTitle-root {
++      padding: 22px 20px 7px;
++      font-size: 19px;
++    }
++
++    .google-nickname-content {
++      padding: 7px 20px 10px;
++    }
++
++    .google-nickname-actions {
++      padding: 9px 20px 20px;
++    }
++  }
++}
++
+ @media (prefers-reduced-motion: reduce) {
+   #mobile-wrap .chatting .chat-frame {
+     transition: none;
+diff --git a/scss/pc/account/join.scss b/scss/pc/account/join.scss
+index 5b20167..6f93f6d 100644
+--- a/scss/pc/account/join.scss
++++ b/scss/pc/account/join.scss
+@@ -115,6 +115,37 @@
+ 			grid-template-columns: 1fr;
+ 			gap: 10px;
+ 
++			.google-login-slot {
++				position: relative;
++				width: 100%;
++				min-height: 44px;
++				display: flex;
++				align-items: center;
++				justify-content: center;
++
++				&.is-busy {
++					opacity: 0.62;
++					pointer-events: none;
++				}
++			}
++
++			.google-login-button {
++				width: 100%;
++				min-height: 44px;
++				display: flex;
++				align-items: center;
++				justify-content: center;
++
++				iframe {
++					max-width: 100%;
++				}
++			}
++
++			.google-login-fallback.MuiButton-root {
++				position: absolute;
++				inset: 0;
++			}
++
+ 			.social-login-button.MuiButton-root {
+ 				width: 100%;
+ 				height: 45px;
+@@ -448,3 +479,85 @@
+ 		}
+ 	}
+ }
++
++.google-nickname-dialog.MuiDialog-paper {
++	width: min(430px, calc(100% - 32px));
++	margin: 16px;
++	border: 1px solid rgba(197, 163, 76, 0.28);
++	border-radius: 20px;
++	background: #f8f9fc;
++	box-shadow: 0 28px 70px rgba(2, 7, 22, 0.38);
++
++	.MuiDialogTitle-root {
++		padding: 26px 28px 8px;
++		color: #07132f;
++		font-family: $font;
++		font-size: 22px;
++		font-weight: 750;
++	}
++
++	.google-nickname-content {
++		padding: 8px 28px 12px;
++
++		p {
++			margin: 0 0 18px;
++			color: #667085;
++			font-family: $font;
++			font-size: 13px;
++			line-height: 1.6;
++		}
++
++		label {
++			display: flex;
++			flex-direction: column;
++			gap: 7px;
++
++			span {
++				color: #202a42;
++				font-family: $font;
++				font-size: 12px;
++				font-weight: 700;
++			}
++
++			input {
++				height: 48px;
++				padding: 0 14px;
++				border: 1px solid #d8dde8;
++				border-radius: 11px;
++				outline: none;
++				background: #fff;
++				color: #07132f;
++				font-family: $font;
++				font-size: 14px;
++
++				&:focus {
++					border-color: #c5a34c;
++					box-shadow: 0 0 0 3px rgba(197, 163, 76, 0.14);
++				}
++			}
++
++			small {
++				color: #8a92a3;
++				font-family: $font;
++				font-size: 11px;
++			}
++		}
++	}
++
++	.google-nickname-actions {
++		padding: 10px 28px 24px;
++
++		.MuiButton-root {
++			border-radius: 10px;
++			font-family: $font;
++			font-size: 12px;
++			font-weight: 700;
++			text-transform: none;
++		}
++
++		.MuiButton-contained {
++			background: linear-gradient(135deg, #d6b24f, #a87b20);
++			color: #07132f;
++		}
++	}
++}

@@ -1,0 +1,135 @@
+*** Begin Patch
+*** Update File: C:\workspaces\golden ticket-next\apollo\user\mutation.ts
+@@
+ export const LOGIN = gql`
+@@
+ `;
++
++export const GOOGLE_LOGIN = gql`
++	mutation GoogleLogin($input: GoogleLoginInput!) {
++		googleLogin(input: $input) {
++			requiresNickname
++			signupTicket
++			member {
++				accessToken
++			}
++		}
++	}
++`;
++
++export const COMPLETE_GOOGLE_SIGNUP = gql`
++	mutation CompleteGoogleSignup($input: CompleteGoogleSignupInput!) {
++		completeGoogleSignup(input: $input) {
++			accessToken
++		}
++	}
++`;
+ 
+ export const UPDATE_MEMBER = gql`
+*** Update File: C:\workspaces\golden ticket-next\global.d.ts
+@@
+ declare module 'swiper/css/navigation';
++
++interface GoogleCredentialResponse {
++	credential?: string;
++}
++
++interface GoogleIdConfiguration {
++	client_id: string;
++	callback: (response: GoogleCredentialResponse) => void;
++	ux_mode?: 'popup' | 'redirect';
++}
++
++interface GoogleButtonConfiguration {
++	theme?: 'outline' | 'filled_blue' | 'filled_black';
++	size?: 'large' | 'medium' | 'small';
++	text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
++	shape?: 'rectangular' | 'pill' | 'circle' | 'square';
++	width?: number;
++}
++
++interface Window {
++	google?: {
++		accounts: {
++			id: {
++				initialize: (configuration: GoogleIdConfiguration) => void;
++				renderButton: (parent: HTMLElement, configuration: GoogleButtonConfiguration) => void;
++			};
++		};
++	};
++}
+*** Update File: C:\workspaces\golden ticket-next\libs\auth\index.ts
+@@
+-import { LOGIN, SIGN_UP } from '../../apollo/user/mutation';
++import { COMPLETE_GOOGLE_SIGNUP, GOOGLE_LOGIN, LOGIN, SIGN_UP } from '../../apollo/user/mutation';
++
++export type GoogleLoginResult =
++	| { requiresNickname: false }
++	| { requiresNickname: true; signupTicket: string };
+@@
+ export const updateUserInfo = (jwtToken: any) => {
+@@
+ 	});
+ };
++
++const getAuthErrorMessage = (err: any): string =>
++	err?.graphQLErrors?.[0]?.message ?? err?.networkError?.message ?? err?.message ?? 'Google authentication failed.';
++
++const applyAuthenticatedToken = (jwtToken: string): void => {
++	if (!jwtToken) throw new Error('Google authentication did not return an access token.');
++	updateStorage({ jwtToken });
++	updateUserInfo(jwtToken);
++};
++
++export const logInWithGoogle = async (idToken: string): Promise<GoogleLoginResult> => {
++	if (!idToken) throw new Error('Google authentication did not return an ID token.');
++	const apolloClient = await initializeApollo();
++
++	try {
++		const result = await apolloClient.mutate({
++			mutation: GOOGLE_LOGIN,
++			variables: { input: { idToken } },
++			fetchPolicy: 'network-only',
++			context: { suppressGlobalErrorAlert: true },
++		});
++		const payload = result?.data?.googleLogin;
++		const accessToken = payload?.member?.accessToken;
++
++		if (accessToken) {
++			applyAuthenticatedToken(accessToken);
++			return { requiresNickname: false };
++		}
++
++		if (payload?.requiresNickname === true && payload?.signupTicket) {
++			return { requiresNickname: true, signupTicket: payload.signupTicket };
++		}
++
++		throw new Error('Google authentication returned an invalid response.');
++	} catch (err: any) {
++		throw new Error(getAuthErrorMessage(err));
++	}
++};
++
++export const completeGoogleSignUp = async (signupTicket: string, memberNick: string): Promise<void> => {
++	const trimmedNick = memberNick.trim();
++	if (!signupTicket) throw new Error('Google signup session is missing or expired.');
++	if (trimmedNick.length < 3 || trimmedNick.length > 12) {
++		throw new Error('Nickname must contain between 3 and 12 characters.');
++	}
++	const apolloClient = await initializeApollo();
++
++	try {
++		const result = await apolloClient.mutate({
++			mutation: COMPLETE_GOOGLE_SIGNUP,
++			variables: { input: { signupTicket, memberNick: trimmedNick } },
++			fetchPolicy: 'network-only',
++			context: { suppressGlobalErrorAlert: true },
++		});
++		applyAuthenticatedToken(result?.data?.completeGoogleSignup?.accessToken);
++	} catch (err: any) {
++		throw new Error(getAuthErrorMessage(err));
++	}
++};
+ 
+ export const logOut = () => {
+*** End Patch

@@ -1,0 +1,9 @@
+diff --git a/.env.local b/.env.local
+index ba284a0..b92fc58 100644
+--- a/.env.local
++++ b/.env.local
+@@ -1,2 +1,3 @@
+ NEXT_PUBLIC_API_GRAPHQL_URL=http://localhost:3007/graphql
+-NEXT_PUBLIC_API_WS=ws://localhost:3007NEXT_PUBLIC_GOOGLE_CLIENT_ID=
++NEXT_PUBLIC_API_WS=ws://localhost:3007
++NEXT_PUBLIC_GOOGLE_CLIENT_ID=
