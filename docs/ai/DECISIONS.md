@@ -27,6 +27,25 @@ Golden Ticket is migrating from the Nestar real estate codebase into a global sc
 | Welcome strings | Replace Nestar welcome strings in API and batch services | Complete |
 | Runtime IDs | Leave `nestar-api` and `nestar-batch` unchanged | Complete |
 | Environment values | Leave `.env` unchanged | Complete |
+| Google auth Phase 1 | Add isolated backend-only Google mutations while preserving password auth and project JWT behavior | Complete |
+| Telegram auth Phase 2 | Use OIDC Authorization Code with PKCE and verified Telegram ID tokens in an isolated backend module | Complete |
+| Golden Ticket AI Phase 1 | Add a public, rate-limited GraphQL assistant using the OpenAI Responses API without MongoDB chat storage | Complete |
+
+## Authentication Decisions
+
+- Google uses the existing `googleLogin` and `completeGoogleSignup` mutations; Telegram uses separate `telegramLogin` and `completeTelegramSignup` mutations.
+- Existing nickname/password mutations, inputs, services, and JWT payload remain unchanged.
+- `memberGoogleId` and `memberTelegramId` are intentionally temporary sparse unique fields and must later migrate to a generic provider identity model.
+- Social identities are not linked or merged with existing password accounts in these backend phases.
+- Telegram usernames and client-decoded profiles are never identity proof; only the verified immutable OIDC `sub` is used.
+
+## AI Assistant Decisions
+
+- `aiChat` is public. Existing optional JWT verification distinguishes guests from authenticated members without changing authentication logic.
+- Guest calls use `store: false`, have no continuation token, and are limited in memory per IP/backend instance.
+- Authenticated calls may continue through signed, member-bound response references; only allowlisted profile fields are sent to OpenAI.
+- Phase 1 uses `gpt-4.1-mini`, structured Responses API output, no tools, no scholarship retrieval, and no MongoDB chat collection.
+- Shared Redis rate limiting, saved chat history, streaming, moderation calls, and frontend integration remain deferred.
 
 ## Pending Product Decisions
 

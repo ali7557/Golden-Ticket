@@ -7,6 +7,9 @@ import { LikeModule } from './like/like.module';
 import { ViewModule } from './view/view.module';
 import { FollowModule } from './follow/follow.module';
 import { BoardArticleModule } from './board-article/board-article.module';
+import { GoogleAuthModule } from './google-auth/google-auth.module';
+import { TelegramAuthModule } from './telegram-auth/telegram-auth.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -17,7 +20,10 @@ import { BoardArticleModule } from './board-article/board-article.module';
     LikeModule, 
     ViewModule, 
     CommentModule,
-    FollowModule, 
+    FollowModule,
+    GoogleAuthModule,
+    TelegramAuthModule,
+    AiModule,
   ],
 })
 export class ComponentsModule {}

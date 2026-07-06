@@ -45,4 +45,40 @@ This file summarizes completed work in the current Codex migration session.
 - No folder/module names changed.
 - No package scripts changed.
 - No `.env` values changed.
-- No tests changed.
+- No tests changed during the original safe-branding phase.
+
+## Google Authentication Phase 1
+
+| Task | Status |
+| --- | --- |
+| Added backend Google ID-token verification | Complete |
+| Added `googleLogin` and `completeGoogleSignup` GraphQL mutations | Complete |
+| Added nickname completion with short-lived signup tickets | Complete |
+| Preserved existing password authentication and JWT creation | Complete by non-change |
+| Added temporary sparse `memberGoogleId` identity field | Complete; migrate in a later identity-model phase |
+| Frontend integration, linking, and account merging | Deferred |
+
+## Telegram Authentication Phase 2
+
+| Task | Status |
+| --- | --- |
+| Added Telegram OIDC authorization-code exchange with PKCE | Complete |
+| Added RS256/JWKS verification for issuer, audience, expiry, age, and immutable subject | Complete |
+| Added `telegramLogin` and `completeTelegramSignup` GraphQL mutations | Complete |
+| Added nickname completion with separate short-lived signup tickets | Complete |
+| Added temporary sparse `memberTelegramId` identity field | Complete; migrate in a later identity-model phase |
+| Preserved password auth, Google auth, guards, and project JWT creation | Complete by non-change |
+| Added Telegram tests and reran Google tests | 25 focused tests passed |
+
+## Golden Ticket AI Phase 1
+
+| Task | Status |
+| --- | --- |
+| Added isolated `AiModule`, `aiChat` mutation, DTOs, service, and structured Responses API call | Complete |
+| Added optional JWT personalization with an explicit safe profile allowlist | Complete |
+| Added signed authenticated continuation tokens and disabled guest response storage | Complete |
+| Added five-per-ten-minute in-memory guest limiting and occasional account-nudge gating | Complete |
+| Added message/output limits, safe errors, and deadline/visa accuracy instructions | Complete |
+| Preserved auth, Google, Telegram, member, property, and socket behavior | Complete by non-change |
+| Ran AI, Google, and Telegram focused tests | 39 tests passed |
+| Production build | Passed |

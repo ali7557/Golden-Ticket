@@ -153,3 +153,25 @@ Recommended MongoDB migration strategy:
 - `.env` Mongo URI values were intentionally not changed because they affect runtime database targets.
 - Tests may still contain old internal names where those names are not public branding.
 - The safe rename layer is complete, but the business/domain migration has not started.
+
+## Google Authentication Phase 1
+
+- Backend-only Google authentication is exposed through new `googleLogin` and `completeGoogleSignup` GraphQL mutations.
+- Existing nickname/password signup, login, inputs, and project JWT generation remain unchanged.
+- Google members may omit phone and password; legacy signup continues to require both through its existing input validation.
+- `memberGoogleId` is a temporary sparse unique field and will migrate with other provider IDs to a generic identity model later.
+
+## Telegram Authentication Phase 2
+
+- Backend-only Telegram authentication is exposed through new `telegramLogin` and `completeTelegramSignup` GraphQL mutations.
+- Authentication uses Telegram OIDC Authorization Code flow with PKCE, followed by backend ID-token verification against Telegram's fixed issuer, audience, expiry, algorithm, and rotating JWKS.
+- Telegram members use immutable OIDC `sub`, may omit phone and password, and receive the existing project JWT after authentication.
+- `memberTelegramId` is a temporary sparse unique field; provider linking, account merging, and a generic identity collection remain deferred.
+
+## Golden Ticket AI Phase 1
+
+- Backend-only `aiChat` is exposed through an isolated GraphQL AI module using the OpenAI Responses API.
+- Guests receive general guidance with `store: false` and an in-memory limit of five requests per ten minutes per backend instance.
+- Valid JWTs are accepted through the unchanged optional auth guard; only nickname, full name, and member type are supplied for personalization.
+- Authenticated continuation uses backend-signed, member-bound OpenAI response references. No chat history is stored in MongoDB.
+- The assistant uses structured output, short responses, deadline-verification guidance, and safe provider-error mapping.

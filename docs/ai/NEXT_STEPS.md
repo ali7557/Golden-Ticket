@@ -2,6 +2,25 @@
 
 Golden Ticket is currently at the safe branding rename stage. The next work should be sequenced to avoid breaking GraphQL clients or MongoDB data.
 
+## Authentication
+
+| Priority | Task | Notes |
+| --- | --- | --- |
+| 1 | Configure Google auth environment values | Set `GOOGLE_CLIENT_ID`, `GOOGLE_SIGNUP_TOKEN_SECRET`, and optional `GOOGLE_SIGNUP_TOKEN_TTL` |
+| 2 | Configure Telegram auth environment values | Set client ID/secret, exact registered redirect URI, signup secret, and optional ticket TTL |
+| 3 | Integrate frontend social login | Use Google ID tokens and Telegram Authorization Code + S256 PKCE; preserve project JWT storage |
+| 4 | Design a generic provider identity model | Migrate temporary `memberGoogleId` and `memberTelegramId` before provider linking or account merging |
+
+## AI Assistant
+
+| Priority | Task | Notes |
+| --- | --- | --- |
+| 1 | Configure backend OpenAI secrets | Set `OPENAI_API_KEY`, model, conversation secret/TTL, and guest rate values |
+| 2 | Connect the existing frontend chat UI | Use `answer`, `suggestions`, `authenticated`, and the opaque continuation token |
+| 3 | Add shared production rate limiting | Replace per-process memory counters with Redis or another shared store before horizontal scaling |
+| 4 | Decide saved-history retention | Phase 1 stores no chat records in MongoDB; authenticated response state is retained by OpenAI |
+| 5 | Evaluate retrieval and moderation | Add scholarship data/tools or explicit moderation only in a separately planned phase |
+
 ## Backend Cleanup
 
 | Priority | Task | Notes |

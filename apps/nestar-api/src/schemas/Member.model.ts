@@ -21,10 +21,21 @@ const MemberSchema = new Schema(
             default: MemberAuthType.PHONE,
         },
 
+        // Phase 1 Google identity field. Migrate to a provider identity model in Phase 2.
+        memberGoogleId: {
+            type: String,
+            index: { unique: true, sparse: true },
+        },
+
+        // Temporary Telegram identity field. Migrate provider IDs to a generic model in a later phase.
+        memberTelegramId: {
+            type: String,
+            index: { unique: true, sparse: true },
+        },
+
         memberPhone: {
             type: String,
             index: { unique:true, sparse: true },
-            required: true,
         },
 
         memberNick: {
@@ -36,7 +47,6 @@ const MemberSchema = new Schema(
         memberPassword: {
             type: String,
             select: false,
-            required: true,
         },
 
         memberFullName: {
