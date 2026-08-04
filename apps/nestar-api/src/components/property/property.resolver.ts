@@ -10,7 +10,7 @@ import { AuthMember } from '../auth/decorators/authMember.decorator';
 import type { ObjectId } from 'mongoose';
 import { WithoutGuard } from '../auth/guards/without.guard';
 import { shapeIntoMongoObjectId } from '../../libs/config';
-import { PropertyUpdate } from '../../libs/dto/property/property.update';
+import { AdminPropertyUpdate, PropertyUpdate } from '../../libs/dto/property/property.update';
 import { AuthGuard } from '../auth/guards/auth.guard';
 
 @Resolver()
@@ -121,7 +121,7 @@ export class PropertyResolver {
     @UseGuards(RolesGuard)
     @Mutation((returns) => Property)
     public async updatePropertyByAdmin(
-        @Args("input") input: PropertyUpdate,
+        @Args("input") input: AdminPropertyUpdate,
     ): Promise<Property> {
         console.log("Mutation: updatePropertyByAdmin");
         input._id = shapeIntoMongoObjectId(input._id);

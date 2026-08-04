@@ -33,6 +33,8 @@ Golden Ticket is currently at the safe branding rename stage. The next work shou
 | 6 | Add scholarship ranking logic in batch app | Replace property/agent ranking only after scholarship data exists |
 | 7 | Fix known admin property filter bug if touching legacy property code | Current admin filter uses `propertyLocationList` as a field instead of `propertyLocation` |
 
+The in-place scholarship domain implementation supersedes the earlier parallel-module recommendation. Remaining rollout work is to dry-run the database migration, review legacy records, coordinate frontend GraphQL regeneration, and deploy the controlled backfill.
+
 ## Frontend Migration
 
 | Priority | Task | Notes |

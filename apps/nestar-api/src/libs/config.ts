@@ -9,7 +9,9 @@ export const availablePropertySorts = [
 	'propertyLikes',
 	'propertyViews',
 	'propertyRank',
-	'propertyPrice',
+	'applicationDeadline',
+	'providerName',
+	'scholarshipTitle',
 ];
 export const availableBoardArticleSorts = ['createdAt', 'updatedAt', 'articleLikes', 'articleViews'];
 export const availableCommentSorts = ['createdAt', 'updatedAt'];
@@ -21,6 +23,8 @@ import { T } from './types/common';
 import { pipeline } from 'stream';
 
 export const validMimeTypes = ['image/png', 'image/jpg', 'image/jpeg'];
+export const MAX_PROPERTY_IMAGES = 5;
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 export const getSerialForImage = (filename: string) => {
 	const ext = path.parse(filename).ext;
 	return uuidv4() + ext;

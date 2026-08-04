@@ -10,15 +10,61 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { MemberType } from '../../libs/enums/member.enum';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { MemberUpdate } from '../../libs/dto/member/member.update';
-import { getSerialForImage, shapeIntoMongoObjectId, validMimeTypes } from '../../libs/config';
+import { getSerialForImage, MAX_IMAGE_BYTES, MAX_PROPERTY_IMAGES, shapeIntoMongoObjectId, validMimeTypes } from '../../libs/config';
 import { WithoutGuard } from '../auth/guards/without.guard';
 import { GraphQLUpload, FileUpload } from 'graphql-upload';
-import { createWriteStream } from 'fs';
+import { createWriteStream, mkdirSync, unlinkSync } from 'fs';
+import { dirname } from 'path';
 import { Message } from '../../libs/enums/common.enum';
+import { MemberStatus } from '../../libs/enums/member.enum';
 
 @Resolver()
 export class MemberResolver {
     constructor (private readonly memberService: MemberService) {}
+
+    private validateUploadTarget(target: String, member: Member): string {
+        const normalized = String(target);
+        if (!['member', 'property', 'article'].includes(normalized)) {
+            throw new BadRequestException('Invalid upload target.');
+        }
+        if (normalized === 'property' && (member.memberType === MemberType.USER || member.memberStatus !== MemberStatus.ACTIVE)) {
+            throw new BadRequestException('Only active agents and administrators may upload scholarship images.');
+        }
+        return normalized;
+    }
+
+    private async saveUpload(file: FileUpload, target: string): Promise<string> {
+        const { filename, mimetype, createReadStream } = file;
+        if (!filename) throw new BadRequestException(Message.UPLOAD_FAILED);
+        if (!validMimeTypes.includes(mimetype)) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
+		const extension = filename.toLowerCase().split('.').pop();
+		const validExtension = mimetype === 'image/png' ? extension === 'png' : extension === 'jpg' || extension === 'jpeg';
+		if (!validExtension) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
+
+        const url = `uploads/${target}/${getSerialForImage(filename)}`;
+        mkdirSync(dirname(url), { recursive: true });
+        const stream = createReadStream();
+        const output = createWriteStream(url);
+        let size = 0;
+
+        try {
+            await new Promise<void>((resolve, reject) => {
+                stream.on('data', (chunk) => {
+                    size += chunk.length;
+                    if (size > MAX_IMAGE_BYTES) stream.destroy(new BadRequestException('Images must be 5 MB or smaller.'));
+                });
+                stream.on('error', reject);
+                output.on('error', reject);
+                output.on('finish', resolve);
+                stream.pipe(output);
+            });
+        } catch (error) {
+            output.destroy();
+            try { unlinkSync(url); } catch {}
+            throw error;
+        }
+        return url;
+    }
 
     @Mutation(() => Member)
     public async signup (@Args("input") input: MemberInput): Promise<Member> {
@@ -118,26 +164,12 @@ export class MemberResolver {
         @Args({ name: 'file', type: () => GraphQLUpload })
         { createReadStream, filename, mimetype }: FileUpload,
         @Args('target') target: String,
+        @AuthMember() member: Member,
         ): Promise<string> {
             console.log('Mutation: imageUploader');
 
             if (!filename) throw new BadRequestException(Message.UPLOAD_FAILED);
-        const validMime = validMimeTypes.includes(mimetype);
-        if (!validMime) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
-
-        const imageName = getSerialForImage(filename);
-        const url = `uploads/${target}/${imageName}`;
-        const stream = createReadStream();
-
-        const result = await new Promise((resolve, reject) => {
-            stream
-                .pipe(createWriteStream(url))
-                .on('finish', async () => resolve(true))
-                .on('error', () => reject(false));
-        });
-        if (!result) throw new InternalServerErrorException(Message.UPLOAD_FAILED);
-
-        return url;
+        return this.saveUpload({ createReadStream, filename, mimetype } as FileUpload, this.validateUploadTarget(target, member));
     }
 
     @UseGuards(AuthGuard)
@@ -146,36 +178,18 @@ export class MemberResolver {
 	@Args('files', { type: () => [GraphQLUpload] })
     files: Promise<FileUpload>[],
     @Args('target') target: String,
+    @AuthMember() member: Member,
     ): Promise<string[]> {
         console.log('Mutation: imagesUploader');
-
-        const uploadedImages: string[] = [];
-        const promisedList = files.map(async (img: Promise<FileUpload>, index: number): Promise<Promise<void>> => {
-            try {
-                const { filename, mimetype, encoding, createReadStream } = await img;
-
-                const validMime = validMimeTypes.includes(mimetype);
-                if (!validMime) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
-
-                const imageName = getSerialForImage(filename);
-                const url = `uploads/${target}/${imageName}`;
-                const stream = createReadStream();
-
-                const result = await new Promise((resolve, reject) => {
-                    stream
-                        .pipe(createWriteStream(url))
-                        .on('finish', () => resolve(true))
-                        .on('error', () => reject(false));
-                });
-                if (!result) throw new InternalServerErrorException(Message.UPLOAD_FAILED);
-
-                uploadedImages[index] = url;
-            } catch (err) {
-                console.log('Error, file missing!');
-            }
-        });
-
-        await Promise.all(promisedList);
-        return uploadedImages;
+        if (!files.length || files.length > MAX_PROPERTY_IMAGES) throw new BadRequestException(`Upload between 1 and ${MAX_PROPERTY_IMAGES} images.`);
+        const safeTarget = this.validateUploadTarget(target, member);
+        const uploaded: string[] = [];
+        try {
+            for (const file of files) uploaded.push(await this.saveUpload(await file, safeTarget));
+            return uploaded;
+        } catch (error) {
+            for (const path of uploaded) { try { unlinkSync(path); } catch {} }
+            throw error;
+        }
     }
 }

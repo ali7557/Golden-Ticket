@@ -1,314 +1,223 @@
-import { BadRequestException, Injectable, InternalServerErrorException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, ObjectId } from 'mongoose';
 import { Properties, Property } from '../../libs/dto/property/property';
 import { Direction, Message } from '../../libs/enums/common.enum';
 import { AgentPropertiesInquiry, AllPropertiesInquiry, OrdinaryInquiry, PropertiesInquiry, PropertyInput } from '../../libs/dto/property/property.input';
-import { MemberService } from '../member/member.service';
+import { AdminPropertyUpdate, PropertyUpdate } from '../../libs/dto/property/property.update';
+import { MemberStatus, MemberType } from '../../libs/enums/member.enum';
+import { ScholarshipStatus, ScholarshipSubmissionAction } from '../../libs/enums/property.enum';
 import { StatisticModifier, T } from '../../libs/types/common';
-import { PropertyStatus } from '../../libs/enums/property.enum';
-import { ViewGroup } from '../../libs/enums/view.enum';
-import { ViewService } from '../view/view.service';
-import moment from "moment";
-import { PropertyUpdate } from '../../libs/dto/property/property.update';
 import { lookupAuthMemberLiked, lookupMember, shapeIntoMongoObjectId } from '../../libs/config';
+import { MemberService } from '../member/member.service';
+import { ViewService } from '../view/view.service';
 import { LikeService } from '../like/like.service';
-import { LikeInput } from '../../libs/dto/like/like.input';
+import { ViewGroup } from '../../libs/enums/view.enum';
 import { LikeGroup } from '../../libs/enums/like.enum';
+import { LikeInput } from '../../libs/dto/like/like.input';
+
+const PUBLIC_STATUSES = [ScholarshipStatus.PUBLISHED, ScholarshipStatus.CLOSED];
+const isPublicStatus = (status?: ScholarshipStatus): boolean => status === ScholarshipStatus.PUBLISHED || status === ScholarshipStatus.CLOSED;
+const LEGACY_UPDATE_FIELDS = new Set([
+	'propertyType', 'propertyStatus', 'propertyLocation', 'propertyAddress', 'propertyTitle', 'propertyPrice',
+	'propertySquare', 'propertyBeds', 'propertyRooms', 'propertyImages', 'propertyDesc', 'propertyBarter', 'propertyRent',
+]);
 
 @Injectable()
 export class PropertyService {
-    constructor(
-        @InjectModel('Property') private readonly propertyModel: Model<Property>,
-        private memberService: MemberService,
-        private viewService: ViewService,
-        private likeService: LikeService,
-    ) {}
+	constructor(
+		@InjectModel('Property') private readonly propertyModel: Model<Property>,
+		private memberService: MemberService,
+		private viewService: ViewService,
+		private likeService: LikeService,
+	) {}
 
-    public async createProperty(input: PropertyInput): Promise<Property> {
-        try {
-            const result = await this.propertyModel.create(input);
-            await this.memberService.memberStatsEditor({
-                _id: result.memberId,
-                targetKey: 'memberProperties',
-                modifier: 1,
-            });
-            return result;
-        } catch (err) {
-            console.log('ERROR, Service.model:', (err as Error).message);
-            throw new BadRequestException(Message.USED_MEMBER_NICK_OR_PHONE);
-        } 
-    }
+	private async assertActiveAgent(memberId: ObjectId): Promise<void> {
+		const member = await this.memberService.getMember(null as any, memberId);
+		if (member.memberType !== MemberType.AGENT || member.memberStatus !== MemberStatus.ACTIVE) {
+			throw new ForbiddenException(Message.NOT_ALLOWED_REQUEST);
+		}
+	}
 
-    public async getProperty(memberId: ObjectId, propertyId: ObjectId): Promise<Property> {
-        const search: T = {
-            _id: propertyId,
-            propertyStatus: PropertyStatus.ACTIVE,
-        };
-        const targetProperty = await this.propertyModel
-            .findOne(search)
-            .lean()
-            .exec();
-        if (!targetProperty) {
-            throw new InternalServerErrorException(Message.NO_DATA_FOUND);
-        }
-        if (memberId) {
-            const viewInput = { 
-                memberId: memberId, 
-                viewRefId: propertyId, 
-                viewGroup: ViewGroup.PROPERTY 
-            };
-            const newView = await this.viewService.recordView(viewInput);
-            
-            if (newView) {
-                await this.propertyStatsEditor({ 
-                    _id: propertyId, 
-                    targetKey: 'propertyViews', 
-                    modifier: 1 
-                });
-                targetProperty.propertyViews++;
-            }
+	private validateDates(deadline?: Date, openDate?: Date): void {
+		if (deadline && Number.isNaN(new Date(deadline).getTime())) throw new BadRequestException('Invalid application deadline.');
+		if (deadline && new Date(deadline).getTime() <= Date.now()) throw new BadRequestException('Application deadline must be in the future.');
+		if (deadline && openDate && new Date(openDate).getTime() > new Date(deadline).getTime()) {
+			throw new BadRequestException('Application open date must not be after the deadline.');
+		}
+	}
 
-            const likeInput = {memberId: memberId, likeRefId: propertyId, likeGroup: LikeGroup.PROPERTY};
-			//@ts-ignore
-			targetProperty.meLiked = await this.likeService.checkLikeExistence(likeInput);
-        }
-        
-        // @ts-ignore
-        targetProperty.memberData = await this.memberService.getMember(null, targetProperty.memberId);
-        
-        return targetProperty;
-    }
+	public async createProperty(input: PropertyInput): Promise<Property> {
+		await this.assertActiveAgent(input.memberId!);
+		this.validateDates(input.applicationDeadline, input.applicationOpenDate);
+		const { submissionAction = ScholarshipSubmissionAction.SAVE_DRAFT, ...data } = input;
+		for (const field of LEGACY_UPDATE_FIELDS) delete (data as T)[field];
+		(data as T).publicationStatus = submissionAction === ScholarshipSubmissionAction.SUBMIT_FOR_REVIEW
+			? ScholarshipStatus.PENDING_REVIEW : ScholarshipStatus.DRAFT;
+		try {
+			const result = await this.propertyModel.create(data);
+			await this.memberService.memberStatsEditor({ _id: result.memberId, targetKey: 'memberProperties', modifier: 1 });
+			return result;
+		} catch (error) {
+			if (error instanceof BadRequestException || error instanceof ForbiddenException) throw error;
+			throw new BadRequestException((error as Error).message || Message.SOMETHING_WENT_WRONG);
+		}
+	}
 
-    public async updateProperty(memberId: ObjectId, input: PropertyUpdate): Promise<Property> {
-        let { propertyStatus, soldAt, deletedAt } = input;
-        const search: T = {
-            _id: input._id,
-            memberId: memberId,
-            propertyStatus: PropertyStatus.ACTIVE,
-        };
+	public async getProperty(memberId: ObjectId, propertyId: ObjectId): Promise<Property> {
+		const target: any = await this.propertyModel.findById(propertyId).lean().exec();
+		if (!target) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+		let authorized = isPublicStatus(target.publicationStatus);
+		if (memberId) {
+			const member = await this.memberService.getMember(null as any, memberId).catch(() => null);
+			authorized ||= String(target.memberId) === String(memberId) || member?.memberType === MemberType.ADMIN;
+		}
+		if (!authorized) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
 
-        if (propertyStatus === PropertyStatus.SOLD) soldAt = moment().toDate();
-        else if (propertyStatus === PropertyStatus.DELETE) deletedAt = moment().toDate();
+		if (memberId && isPublicStatus(target.publicationStatus)) {
+			const recorded = await this.viewService.recordView({ memberId, viewRefId: propertyId, viewGroup: ViewGroup.PROPERTY });
+			if (recorded) { await this.propertyStatsEditor({ _id: propertyId, targetKey: 'propertyViews', modifier: 1 }); target.propertyViews++; }
+			target.meLiked = await this.likeService.checkLikeExistence({ memberId, likeRefId: propertyId, likeGroup: LikeGroup.PROPERTY });
+		}
+		target.memberData = await this.memberService.getMember(null as any, target.memberId);
+		return target;
+	}
 
-        const result = await this.propertyModel.
-            findOneAndUpdate(search, input, {
-                new: true,
-            })
-            .exec();
-        if(!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
+	public async updateProperty(memberId: ObjectId, input: PropertyUpdate): Promise<Property> {
+		await this.assertActiveAgent(memberId);
+		if (Object.keys(input).some((key) => LEGACY_UPDATE_FIELDS.has(key))) throw new BadRequestException('Legacy real-estate fields cannot be edited.');
+		const current: any = await this.propertyModel.findOne({ _id: input._id, memberId }).lean().exec();
+		if (!current) throw new InternalServerErrorException(Message.UPDATE_FAILED);
+		if (current.publicationStatus === ScholarshipStatus.PENDING_REVIEW) throw new BadRequestException('Scholarships pending review cannot be edited.');
+		if (current.publicationStatus === ScholarshipStatus.CLOSED) throw new BadRequestException('Closed scholarships can only be reopened by an administrator.');
+		this.validateDates(input.applicationDeadline, input.applicationOpenDate);
 
-        if(soldAt || deletedAt) {
-            await this.memberService.memberStatsEditor({
-                _id: memberId,
-                targetKey: "memberProperties",
-                modifier: -1,
-            });
-        }
+		const { submissionAction, ...changes } = input as T;
+		delete changes._id;
+		let next: ScholarshipStatus = current.publicationStatus;
+		if (submissionAction === ScholarshipSubmissionAction.ARCHIVE) {
+			if (![ScholarshipStatus.DRAFT, ScholarshipStatus.REJECTED, ScholarshipStatus.PUBLISHED].includes(current.publicationStatus)) throw new BadRequestException('This scholarship cannot be archived.');
+			next = ScholarshipStatus.ARCHIVED;
+		} else if (current.publicationStatus === ScholarshipStatus.PUBLISHED && Object.keys(changes).length) {
+			next = ScholarshipStatus.PENDING_REVIEW;
+		} else if (submissionAction === ScholarshipSubmissionAction.SUBMIT_FOR_REVIEW) {
+			if (![ScholarshipStatus.DRAFT, ScholarshipStatus.REJECTED, ScholarshipStatus.ARCHIVED].includes(current.publicationStatus)) throw new BadRequestException('This scholarship cannot be submitted for review.');
+			next = ScholarshipStatus.PENDING_REVIEW;
+		} else if (current.publicationStatus === ScholarshipStatus.REJECTED || current.publicationStatus === ScholarshipStatus.ARCHIVED) {
+			next = ScholarshipStatus.DRAFT;
+		}
+		changes.publicationStatus = next;
+		if (next !== ScholarshipStatus.REJECTED) changes.adminReviewNote = null;
+		const result = await this.propertyModel.findOneAndUpdate({ _id: input._id, memberId, publicationStatus: current.publicationStatus }, { $set: changes }, { new: true, runValidators: true }).exec();
+		if (!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
+		return result;
+	}
 
-        return result;
-    }
+	public async getProperties(memberId: ObjectId, input: PropertiesInquiry): Promise<Properties> {
+		const match: T = { publicationStatus: input.search.includeClosed ? { $in: PUBLIC_STATUSES } : ScholarshipStatus.PUBLISHED };
+		this.shapePublicMatch(match, input);
+		return this.aggregateProperties(match, input.page, input.limit, input.sort, input.direction, memberId);
+	}
 
-    public async getProperties(memberId: ObjectId, input: PropertiesInquiry): Promise<Properties> {
-        const match: T = { propertyStatus: PropertyStatus.ACTIVE };
-        const sort: T = { [input?.sort ?? "createdAt"]: input?.direction ?? Direction.DESC };
+	private shapePublicMatch(match: T, input: PropertiesInquiry): void {
+		const s = input.search;
+		if (s.memberId) match.memberId = shapeIntoMongoObjectId(s.memberId);
+		if (s.hostCountries?.length) match.hostCountry = { $in: s.hostCountries };
+		if (s.degreeLevels?.length) match.degreeLevels = { $in: s.degreeLevels };
+		if (s.scholarshipTypes?.length) match.scholarshipType = { $in: s.scholarshipTypes };
+		if (s.fundingCoverages?.length) match.fundingCoverage = { $in: s.fundingCoverages };
+		if (s.fieldsOfStudy?.length) match.fieldOfStudy = { $in: s.fieldsOfStudy };
+		if (s.languageRequirement) match.languageRequirement = { $regex: s.languageRequirement, $options: 'i' };
+		if (s.eligibleNationality) match.eligibleNationalities = { $in: [s.eligibleNationality, 'ALL'] };
+		if (s.deadlineBefore || s.deadlineAfter) match.applicationDeadline = { ...(s.deadlineAfter && { $gte: s.deadlineAfter }), ...(s.deadlineBefore && { $lte: s.deadlineBefore }) };
+		if (s.providerName) match.providerName = { $regex: s.providerName, $options: 'i' };
+		if (s.featured !== undefined) match.featured = s.featured;
+		if (s.text) match.$text = { $search: s.text };
+	}
 
-        this.shapeMatchQuery(match, input);
-        console.log("match:", match);
-        
-        const result = await this.propertyModel
-            .aggregate([
-                {$match: match},
-                {$sort: sort},
-                {
-                    $facet: {
-                        list: [
-                            { $skip: (input.page - 1) * input.limit }, 
-                            { $limit: input.limit },
-                            lookupAuthMemberLiked(memberId),
-                            lookupMember,
-                            { $unwind: "$memberData" },
-                        ],
-                        metaCounter: [{ $count: "total" }],
-                    },
-                },
-            ])
-            .exec();
-        if(!result.length) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+	private async aggregateProperties(match: T, page: number, limit: number, sortName?: string, direction?: Direction, memberId?: ObjectId): Promise<Properties> {
+		const sort: T = { [sortName ?? 'createdAt']: direction ?? Direction.DESC };
+		const list: any[] = [{ $skip: (page - 1) * limit }, { $limit: limit }];
+		if (memberId) list.push(lookupAuthMemberLiked(memberId));
+		list.push(lookupMember, { $unwind: { path: '$memberData', preserveNullAndEmptyArrays: true } });
+		const result = await this.propertyModel.aggregate([{ $match: match }, { $sort: sort }, { $facet: { list, metaCounter: [{ $count: 'total' }] } }]).exec();
+		return result[0] ?? { list: [], metaCounter: [] };
+	}
 
-        return result[0];
-    }
+	public async getAgentProperties(memberId: ObjectId, input: AgentPropertiesInquiry): Promise<Properties> {
+		await this.assertActiveAgent(memberId);
+		const match: T = { memberId };
+		if (input.search.publicationStatus) match.publicationStatus = input.search.publicationStatus;
+		if (input.search.text) match.$text = { $search: input.search.text };
+		return this.aggregateProperties(match, input.page, input.limit, input.sort, input.direction);
+	}
 
-    public async getFavorites(memberId: ObjectId, input: OrdinaryInquiry): Promise<Properties> {
-        return this.likeService.getFavoriteProperties(memberId, input);
-    }
+	public async getAllPropertiesByAdmin(input: AllPropertiesInquiry): Promise<Properties> {
+		const s = input.search; const match: T = {};
+		if (s.publicationStatus) match.publicationStatus = s.publicationStatus;
+		if (s.memberId) match.memberId = shapeIntoMongoObjectId(s.memberId);
+		if (s.providerName) match.providerName = { $regex: s.providerName, $options: 'i' };
+		if (s.hostCountries?.length) match.hostCountry = { $in: s.hostCountries };
+		if (s.featured !== undefined) match.featured = s.featured;
+		if (s.text) match.$text = { $search: s.text };
+		return this.aggregateProperties(match, input.page, input.limit, input.sort, input.direction);
+	}
 
-    public async getVisited(memberId: ObjectId, input: OrdinaryInquiry): Promise<Properties> {
-        return this.viewService.getVisitedProperties(memberId, input);
-    }
+	public async updatePropertyByAdmin(input: AdminPropertyUpdate): Promise<Property> {
+		const current: any = await this.propertyModel.findById(input._id).lean().exec();
+		if (!current) throw new InternalServerErrorException(Message.UPDATE_FAILED);
+		const { _id, publicationStatus, ...changes } = input as T;
+		if (publicationStatus && publicationStatus !== current.publicationStatus) this.validateAdminTransition(current.publicationStatus, publicationStatus, input);
+		this.validateDates(input.applicationDeadline, input.applicationOpenDate);
+		if (publicationStatus) changes.publicationStatus = publicationStatus;
+		if (publicationStatus !== ScholarshipStatus.REJECTED && publicationStatus) changes.adminReviewNote = null;
+		const result = await this.propertyModel.findByIdAndUpdate(_id, { $set: changes }, { new: true, runValidators: true }).exec();
+		if (!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
+		return result;
+	}
 
-    private shapeMatchQuery(match: T, input: PropertiesInquiry): void {
-        const {
-            memberId,
-            locationList,
-            roomList,
-            bedsList,
-            typeList,
-            periodsRange,
-            squaresRange,
-            pricesRange,
-            options,
-            text,
-        } = input.search;
-        if(memberId) match.memberId = shapeIntoMongoObjectId(memberId);
-        if(locationList && locationList.length) match.propertyLocation = { $in: locationList };
-        if(roomList && roomList.length) match.propertyRooms = { $in: roomList };
-        if(bedsList && bedsList.length) match.propertyBeds = { $in: bedsList };
-        if(typeList && typeList.length) match.propertyType = { $in: typeList };
+	private validateAdminTransition(from: ScholarshipStatus, to: ScholarshipStatus, input: AdminPropertyUpdate): void {
+		const allowed: Record<ScholarshipStatus, ScholarshipStatus[]> = {
+			DRAFT: [ScholarshipStatus.PENDING_REVIEW, ScholarshipStatus.ARCHIVED],
+			PENDING_REVIEW: [ScholarshipStatus.PUBLISHED, ScholarshipStatus.REJECTED, ScholarshipStatus.ARCHIVED],
+			PUBLISHED: [ScholarshipStatus.ARCHIVED, ScholarshipStatus.CLOSED],
+			REJECTED: [ScholarshipStatus.DRAFT, ScholarshipStatus.ARCHIVED],
+			ARCHIVED: [ScholarshipStatus.DRAFT, ScholarshipStatus.PENDING_REVIEW],
+			CLOSED: [ScholarshipStatus.PUBLISHED, ScholarshipStatus.ARCHIVED],
+		};
+		if (!allowed[from]?.includes(to)) throw new BadRequestException(`Invalid scholarship status transition: ${from} to ${to}.`);
+		if (to === ScholarshipStatus.REJECTED && !input.adminReviewNote?.trim()) throw new BadRequestException('A review reason is required when rejecting a scholarship.');
+		if (to === ScholarshipStatus.PUBLISHED) {
+			const deadline = input.applicationDeadline;
+			if (from === ScholarshipStatus.CLOSED && (!deadline || new Date(deadline).getTime() <= Date.now())) throw new BadRequestException('Reopening requires a future application deadline.');
+		}
+	}
 
-        if(pricesRange) match.propertyPrice = { $gte: pricesRange.start, $lte: pricesRange.end };
-        if(periodsRange) match.createdAt = { $gte: periodsRange.start, $lte: periodsRange.end };
-        if(squaresRange) match.propertySquare = { $gte: squaresRange.start, $lte: squaresRange.end };
+	public async removePropertyByAdmin(propertyId: ObjectId): Promise<Property> {
+		const result = await this.propertyModel.findOneAndDelete({ _id: propertyId, publicationStatus: { $in: [ScholarshipStatus.ARCHIVED, ScholarshipStatus.REJECTED] } }).exec();
+		if (!result) throw new InternalServerErrorException(Message.REMOVE_FAILED);
+		await this.memberService.memberStatsEditor({ _id: result.memberId, targetKey: 'memberProperties', modifier: -1 });
+		return result;
+	}
 
-        if(text) match.propertyTitle = { $regex: new RegExp(text, 'i')};
-        if(options) {
-            match['$or'] = options.map((ele) => {
-                return { [ele]: true };
-            });
-        }
-    }
+	public async likeTargetProperty(memberId: ObjectId, likeRefId: ObjectId): Promise<Property> {
+		const target = await this.propertyModel.findOne({ _id: likeRefId, publicationStatus: { $in: PUBLIC_STATUSES } }).exec();
+		if (!target) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+		const modifier = await this.likeService.toggleLike({ memberId, likeRefId, likeGroup: LikeGroup.PROPERTY } as LikeInput);
+		return this.propertyStatsEditor({ _id: likeRefId, targetKey: 'propertyLikes', modifier });
+	}
 
-    public async getAgentProperties(memberId: ObjectId, input: AgentPropertiesInquiry): Promise<Properties> {
-        const { propertyStatus } = input.search;
-        if(propertyStatus === PropertyStatus.DELETE) throw new BadRequestException(Message.NOT_ALLOWED_REQUEST);
-        
-        const match: T = {
-            memberId: memberId,
-            propertyStatus: propertyStatus ?? { $ne: PropertyStatus.DELETE },
-        };
-        const sort: T = { [input?.sort ?? "createdAt"]: input?.direction ?? Direction.DESC };
-        const result = await this.propertyModel
-            .aggregate([
-                {$match: match},
-                {$sort: sort},
-                {
-                    $facet: {
-                        list: [
-                            { $skip: (input.page - 1) * input.limit }, 
-                            { $limit: input.limit },
-                            lookupMember,
-                            { $unwind: "$memberData" },
-                        ],
-                        metaCounter: [{ $count: "total" }],
-                    },
-                },
-            ])
-            .exec();
-        if(!result.length) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+	public async getFavorites(memberId: ObjectId, input: OrdinaryInquiry): Promise<Properties> {
+		return this.likeService.getFavoriteProperties(memberId, input);
+	}
 
-        return result[0];
-    }
+	public async getVisited(memberId: ObjectId, input: OrdinaryInquiry): Promise<Properties> {
+		return this.viewService.getVisitedProperties(memberId, input);
+	}
 
-    public async likeTargetProperty(memberId: ObjectId, likeRefId: ObjectId): Promise<Property> {
-        const target = await this.propertyModel
-            .findOne({ _id: likeRefId, propertyStatus: PropertyStatus.ACTIVE })
-            .exec();
-        if(!target) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
-
-        const input: LikeInput = {
-            memberId: memberId,
-            likeRefId: likeRefId,
-            likeGroup: LikeGroup.PROPERTY
-        };
-
-        const modifier: number = await this.likeService.toggleLike(input);
-        const result = await this.propertyStatsEditor({ _id: likeRefId, targetKey: "propertyLikes", modifier: modifier });
-
-        if(!result) throw new InternalServerErrorException(Message.SOMETHING_WENT_WRONG);
-        return result;
-    }
-
-    public async getAllPropertiesByAdmin(input: AllPropertiesInquiry): Promise<Properties> {
-        const { propertyStatus, propertyLocationList } = input.search;
-        const match: T = {};
-        const sort: T = { [input?.sort ?? "createdAt"]: input?.direction ?? Direction.DESC };
-
-        if (propertyStatus) match.propertyStatus = propertyStatus;
-        if (propertyLocationList) match.propertyLocationList = { $in: propertyLocationList };
-
-        const result = await this.propertyModel
-            .aggregate([
-                {$match: match},
-                {$sort: sort},
-                {
-                    $facet: {
-                        list: [
-                            { $skip: (input.page - 1) * input.limit }, 
-                            { $limit: input.limit },
-                            lookupMember,
-                            { $unwind: "$memberData" },
-                        ],
-                        metaCounter: [{ $count: "total" }],
-                    },
-                },
-            ])
-            .exec();
-        if(!result.length) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
-
-        return result[0];
-    }
-
-    public async updatePropertyByAdmin(input: PropertyUpdate): Promise<Property> {
-        let { propertyStatus, soldAt, deletedAt } = input;
-        const search: T = {
-            _id: input._id,
-            propertyStatus: PropertyStatus.ACTIVE,
-        };
-
-        if (propertyStatus === PropertyStatus.SOLD) soldAt = moment().toDate();
-        else if (propertyStatus === PropertyStatus.DELETE) deletedAt = moment().toDate();
-
-        const result = await this.propertyModel.
-            findOneAndUpdate(search, input, {
-                new: true,
-            })
-            .exec();
-        if(!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
-
-        if(soldAt || deletedAt) {
-            await this.memberService.memberStatsEditor({
-                _id: result.memberId,
-                targetKey: "memberProperties",
-                modifier: -1,
-            });
-        }
-
-        return result;
-    }
-
-    public async removePropertyByAdmin(propertyId: ObjectId): Promise<Property> {
-        const search: T = {_id: propertyId, propertyStatus: PropertyStatus.DELETE};
-        const result = await this.propertyModel.findByIdAndDelete(search).exec();
-        if (!result) throw new InternalServerErrorException(Message.REMOVE_FAILED);
-
-        return result;
-    }
-
-    public async propertyStatsEditor(input: StatisticModifier): Promise<Property> {
-        const { _id, targetKey, modifier } = input;
-        const result = await this.propertyModel
-            .findByIdAndUpdate(
-                _id, 
-                {
-                    $inc: { [targetKey]: modifier }, 
-                }, 
-                { new: true }
-            )
-            .exec();
-        if (!result) {
-            throw new InternalServerErrorException(Message.UPDATE_FAILED);
-        }
-
-        return result;
-    }
+	public async propertyStatsEditor(input: StatisticModifier): Promise<Property> {
+		const result = await this.propertyModel.findByIdAndUpdate(input._id, { $inc: { [input.targetKey]: input.modifier } }, { new: true }).exec();
+		if (!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
+		return result;
+	}
 }

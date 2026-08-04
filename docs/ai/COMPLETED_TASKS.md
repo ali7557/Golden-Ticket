@@ -82,3 +82,12 @@ This file summarizes completed work in the current Codex migration session.
 | Preserved auth, Google, Telegram, member, property, and socket behavior | Complete by non-change |
 | Ran AI, Google, and Telegram focused tests | 39 tests passed |
 | Production build | Passed |
+
+## Scholarship Domain Migration
+
+| Task | Status |
+| --- | --- |
+| Evolved Property schema/DTOs into genuine scholarship fields in the existing collection | Implemented |
+| Added reviewed publication lifecycle and actor-specific authorization | Implemented |
+| Preserved legacy operation names, IDs, metrics, social references, and upload URLs | Implemented |
+| Added safe dry-run-first backfill utility and migration runbook | Implemented; database apply intentionally not run |

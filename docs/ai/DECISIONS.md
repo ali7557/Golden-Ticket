@@ -57,3 +57,9 @@ Golden Ticket is migrating from the Nestar real estate codebase into a global sc
 | Student role name | Keep `USER` initially, later consider `STUDENT` | Avoid breaking auth until role migration is planned |
 | Scholarship status values | `ACTIVE`, `CLOSED`, `EXPIRED`, `DELETE` | Replaces real estate-specific `SOLD` |
 | Location model | `hostCountry`, optional `hostRegion` | Global discovery needs country-first filtering |
+
+## Scholarship Domain Migration
+
+- Use the existing `properties` collection and Property-named GraphQL operations as one evolving source of truth; do not add a parallel domain.
+- New records use genuine scholarship fields and `DRAFT → PENDING_REVIEW → PUBLISHED` moderation. Rejection requires an admin reason, published agent edits return to review, and expired published records become `CLOSED`.
+- Legacy real-estate fields remain nullable and deprecated until a separately approved cleanup phase.

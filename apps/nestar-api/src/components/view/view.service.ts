@@ -8,6 +8,7 @@ import { OrdinaryInquiry } from '../../libs/dto/property/property.input';
 import { Properties } from '../../libs/dto/property/property';
 import { ViewGroup } from '../../libs/enums/view.enum';
 import { lookupVisit } from '../../libs/config';
+import { ScholarshipStatus } from '../../libs/enums/property.enum';
 
 @Injectable()
 export class ViewService {
@@ -44,6 +45,7 @@ export class ViewService {
                         },
                     },
                     { $unwind: '$visitedProperty' },
+                    { $match: { 'visitedProperty.publicationStatus': { $in: [ScholarshipStatus.PUBLISHED, ScholarshipStatus.CLOSED] } } },
                     {
                         $facet: {
                             list: [
