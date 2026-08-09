@@ -9,7 +9,7 @@ Before changing code, read:
 - `docs/BACKEND_MIGRATION.md`
 - `docs/DECISIONS.md`
 - `docs/COMPLETED_TASKS.md`
-- `docs/NEXT_STEPS.md`
+- `docs/NEXT_STEPS.md` 
 
 Use those files as the source of truth for migration history, decisions, remaining work, and validation status.
 
