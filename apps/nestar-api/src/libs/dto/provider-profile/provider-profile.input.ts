@@ -4,6 +4,7 @@ import type { ObjectId } from 'mongoose';
 import { ProviderOrganizationType, ProviderReviewAction, ProviderVerificationStatus } from '../../enums/provider-profile.enum';
 
 const verificationDocumentPath = /^uploads\/provider-verification\/[A-Za-z0-9-]+\.(pdf|png|jpe?g)$/i;
+const providerLogoPath = /^uploads\/provider-logo\/[A-Za-z0-9-]+\.(png|jpe?g)$/i;
 
 @InputType()
 export class ProviderApplicationInput {
@@ -12,6 +13,11 @@ export class ProviderApplicationInput {
 	@IsUrl({ protocols: ['https'], require_protocol: true }) @Matches(/^https:\/\//i) @Field(() => String) officialWebsite: string;
 	@Matches(/^[A-Z]{2}$/) @Field(() => String) country: string;
 	@IsEmail() @Field(() => String) officialEmail: string;
+	@IsOptional() @MaxLength(2000) @Field(() => String, { nullable: true }) organizationDescription?: string;
+	@IsOptional() @MaxLength(160) @Field(() => String, { nullable: true }) contactPersonName?: string;
+	@IsOptional() @MaxLength(160) @Field(() => String, { nullable: true }) contactPersonTitle?: string;
+	@IsOptional() @MaxLength(50) @Field(() => String, { nullable: true }) contactPhone?: string;
+	@IsOptional() @Matches(providerLogoPath) @Field(() => String, { nullable: true }) organizationLogo?: string;
 	@ArrayMinSize(1) @ArrayMaxSize(10) @Matches(verificationDocumentPath, { each: true })
 	@Field(() => [String]) verificationDocuments: string[];
 }

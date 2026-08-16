@@ -39,6 +39,12 @@ export class MentorExperiencesInquiry {
 }
 
 @InputType()
+export class MentorProfilesInquiry {
+	@Min(1) @Field(() => Int) page: number;
+	@Min(1) @Field(() => Int) limit: number;
+}
+
+@InputType()
 export class MentorExperiencesByScholarshipInput {
 	@Field(() => String) scholarshipId: ObjectId;
 	@Min(1) @Field(() => Int) page: number;

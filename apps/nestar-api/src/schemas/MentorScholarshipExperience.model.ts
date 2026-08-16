@@ -24,11 +24,21 @@ const MentorScholarshipExperienceSchema = new Schema(
 		reviewedByMemberId: { type: Schema.Types.ObjectId, ref: 'Member' },
 		reviewedAt: Date,
 		rejectionReason: { type: String, trim: true },
+		deletedAt: Date,
 	},
 	{ timestamps: true, collection: 'mentorScholarshipExperiences' },
 );
 
-MentorScholarshipExperienceSchema.index({ memberId: 1, scholarshipId: 1 }, { unique: true });
+MentorScholarshipExperienceSchema.index(
+	{ memberId: 1, scholarshipId: 1 },
+	{
+		unique: true,
+		name: 'unique_active_mentor_scholarship',
+		// MongoDB partial indexes do not support $exists: false. Equality to null
+		// includes active documents where deletedAt is null or absent.
+		partialFilterExpression: { deletedAt: null },
+	},
+);
 MentorScholarshipExperienceSchema.index({ scholarshipId: 1, verificationStatus: 1, createdAt: -1 });
 
 export default MentorScholarshipExperienceSchema;

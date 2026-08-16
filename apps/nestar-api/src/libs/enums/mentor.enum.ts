@@ -16,8 +16,8 @@ export enum MentorReviewAction { APPROVE = 'APPROVE', REJECT = 'REJECT', SUSPEND
 registerEnumType(MentorReviewAction, { name: 'MentorReviewAction' });
 
 export enum MentorExperienceCurrentStatus {
-	CURRENT_STUDENT = 'CURRENT_STUDENT',
-	ALUMNI = 'ALUMNI',
-	AWARDEE = 'AWARDEE',
+	AWARDED_NOT_STARTED = 'AWARDED_NOT_STARTED',
+	CURRENTLY_STUDYING = 'CURRENTLY_STUDYING',
+	GRADUATED = 'GRADUATED',
 }
 registerEnumType(MentorExperienceCurrentStatus, { name: 'MentorExperienceCurrentStatus' });

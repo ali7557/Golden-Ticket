@@ -4,6 +4,7 @@ import { MentorStatus, MentorVerificationStatus } from '../libs/enums/mentor.enu
 const MentorProfileSchema = new Schema(
 	{
 		memberId: { type: Schema.Types.ObjectId, required: true, unique: true, index: true, ref: 'Member' },
+		homeCountry: { type: String, uppercase: true, trim: true },
 		biography: { type: String, trim: true },
 		expertise: { type: [{ type: String, trim: true }], default: undefined },
 		languages: { type: [{ type: String, trim: true }], default: undefined },

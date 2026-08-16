@@ -8,7 +8,8 @@ import { MentorReviewAction, MentorStatus, MentorVerificationStatus } from '../.
 import { MentorProfile, MentorProfiles } from '../../libs/dto/mentor/mentor-profile';
 import { MentorApplicationReviewInput, MentorApplicationsInquiry, MentorProfileInput, MentorProfileUpdate } from '../../libs/dto/mentor/mentor-profile.input';
 import { MentorScholarshipExperience, MentorScholarshipExperiences } from '../../libs/dto/mentor/mentor-experience';
-import { MentorExperienceReviewInput, MentorExperiencesByScholarshipInput, MentorExperiencesInquiry, MentorScholarshipExperienceInput, MentorScholarshipExperienceUpdate } from '../../libs/dto/mentor/mentor-experience.input';
+import { MentorExperienceReviewInput, MentorExperiencesByScholarshipInput, MentorExperiencesInquiry, MentorProfilesInquiry, MentorScholarshipExperienceInput, MentorScholarshipExperienceUpdate } from '../../libs/dto/mentor/mentor-experience.input';
+import { PublicMentorDetail, PublicMentorExperience, PublicMentorExperienceList, PublicMentorProfiles } from '../../libs/dto/mentor/mentor-public';
 import { MemberService } from '../member/member.service';
 
 @Injectable()
@@ -22,6 +23,7 @@ export class MentorService {
 
 	private profileFields(input: MentorProfileInput | MentorProfileUpdate) {
 		return {
+			homeCountry: input.homeCountry,
 			biography: input.biography,
 			expertise: input.expertise,
 			languages: input.languages,
@@ -30,6 +32,7 @@ export class MentorService {
 	}
 
 	private experienceFields(input: MentorScholarshipExperienceInput | MentorScholarshipExperienceUpdate) {
+		this.validateExperienceYears(input);
 		return {
 			universityName: input.universityName,
 			hostCountry: input.hostCountry,
@@ -196,7 +199,7 @@ export class MentorService {
 				...this.experienceFields(input),
 				memberId,
 				scholarshipId: input.scholarshipId,
-				verificationStatus: MentorVerificationStatus.PENDING,
+				verificationStatus: MentorVerificationStatus.VERIFIED,
 			});
 		} catch (error: any) {
 			if (error?.code === 11000) throw new ConflictException('An experience for this scholarship already exists.');
@@ -207,10 +210,10 @@ export class MentorService {
 	public async updateMentorScholarshipExperience(memberId: ObjectId, input: MentorScholarshipExperienceUpdate): Promise<MentorScholarshipExperience> {
 		await this.assertVerifiedMentor(memberId);
 		const result = await this.mentorExperienceModel.findOneAndUpdate(
-			{ _id: input.experienceId, memberId, verificationStatus: { $in: [MentorVerificationStatus.PENDING, MentorVerificationStatus.REJECTED, MentorVerificationStatus.VERIFIED] } },
+			{ _id: input.experienceId, memberId, deletedAt: { $exists: false }, verificationStatus: { $in: [MentorVerificationStatus.PENDING, MentorVerificationStatus.REJECTED, MentorVerificationStatus.VERIFIED] } },
 			{ $set: {
 				...this.experienceFields(input),
-				verificationStatus: MentorVerificationStatus.PENDING,
+				verificationStatus: MentorVerificationStatus.VERIFIED,
 				reviewedByMemberId: null,
 				reviewedAt: null,
 				rejectionReason: null,
@@ -223,30 +226,74 @@ export class MentorService {
 
 	public async getMyMentorScholarshipExperiences(memberId: ObjectId, input: MentorExperiencesInquiry): Promise<MentorScholarshipExperiences> {
 		await this.assertVerifiedMentor(memberId);
-		return this.aggregateExperiences({ memberId, ...(input.verificationStatus && { verificationStatus: input.verificationStatus }) }, input.page, input.limit);
+		return this.aggregateExperiences({ memberId, deletedAt: { $exists: false }, ...(input.verificationStatus && { verificationStatus: input.verificationStatus }) }, input.page, input.limit);
 	}
 
-	public async getMentorScholarshipExperience(experienceId: ObjectId): Promise<MentorScholarshipExperience> {
-		const result = await this.mentorExperienceModel.findOne({ _id: experienceId, verificationStatus: MentorVerificationStatus.VERIFIED }).exec();
-		if (!result) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+	public async removeMentorScholarshipExperience(memberId: ObjectId, experienceId: ObjectId): Promise<MentorScholarshipExperience> {
+		await this.assertVerifiedMentor(memberId);
+		const result = await this.mentorExperienceModel.findOneAndUpdate(
+			{ _id: experienceId, memberId, deletedAt: { $exists: false } },
+			{ $set: { deletedAt: new Date() } },
+			{ new: true },
+		).exec();
+		if (!result) throw new ForbiddenException('Only your active mentor experience can be removed.');
 		return result;
 	}
 
-	public async getMentorExperiencesByScholarship(input: MentorExperiencesByScholarshipInput): Promise<MentorScholarshipExperiences> {
-		return this.aggregateExperiences({ scholarshipId: input.scholarshipId, verificationStatus: MentorVerificationStatus.VERIFIED }, input.page, input.limit);
+	public async getMentorScholarshipExperience(experienceId: ObjectId): Promise<PublicMentorExperience> {
+		const result = await this.aggregatePublicExperienceList({ _id: experienceId }, 1, 1);
+		const experience = result.list[0];
+		if (!experience) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+		return experience;
+	}
+
+	public async getMentors(input: MentorProfilesInquiry): Promise<PublicMentorProfiles> {
+		const result = await this.mentorProfileModel.aggregate([
+			{ $match: { verificationStatus: MentorVerificationStatus.VERIFIED, mentorStatus: MentorStatus.ACTIVE } },
+			{ $sort: { createdAt: -1 } },
+			{ $lookup: { from: 'members', localField: 'memberId', foreignField: '_id', as: 'member' } },
+			{ $unwind: '$member' },
+			{ $match: { 'member.memberStatus': MemberStatus.ACTIVE } },
+			{ $project: {
+				memberId: 1, homeCountry: 1, biography: 1, expertise: 1, languages: 1, availableForMentoring: 1, createdAt: 1, updatedAt: 1,
+				member: { _id: '$member._id', memberNick: '$member.memberNick', memberFullName: '$member.memberFullName', memberImage: '$member.memberImage' },
+			} },
+			{ $facet: { list: [{ $skip: (input.page - 1) * input.limit }, { $limit: input.limit }], metaCounter: [{ $count: 'total' }] } },
+		]).exec();
+		return result[0] ?? { list: [], metaCounter: [] };
+	}
+
+	public async getMentorDetail(memberId: ObjectId): Promise<PublicMentorDetail> {
+		const profiles = await this.mentorProfileModel.aggregate([
+			{ $match: { memberId, verificationStatus: MentorVerificationStatus.VERIFIED, mentorStatus: MentorStatus.ACTIVE } },
+			{ $lookup: { from: 'members', localField: 'memberId', foreignField: '_id', as: 'member' } },
+			{ $unwind: '$member' },
+			{ $match: { 'member.memberStatus': MemberStatus.ACTIVE } },
+			{ $project: {
+				memberId: 1, homeCountry: 1, biography: 1, expertise: 1, languages: 1, availableForMentoring: 1, createdAt: 1, updatedAt: 1,
+				member: { _id: '$member._id', memberNick: '$member.memberNick', memberFullName: '$member.memberFullName', memberImage: '$member.memberImage' },
+			} },
+		]).exec();
+		if (!profiles[0]) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+		const experiences = await this.aggregatePublicExperienceList({ memberId }, 1, 100);
+		return { ...profiles[0], experiences: experiences.list };
+	}
+
+	public async getMentorExperiencesByScholarship(input: MentorExperiencesByScholarshipInput): Promise<PublicMentorExperienceList> {
+		return this.aggregatePublicExperienceList({ scholarshipId: input.scholarshipId }, input.page, input.limit);
 	}
 
 	public async getMentorExperiencesByAdmin(input: MentorExperiencesInquiry): Promise<MentorScholarshipExperiences> {
-		return this.aggregateExperiences(input.verificationStatus ? { verificationStatus: input.verificationStatus } : {}, input.page, input.limit);
+		return this.aggregateExperiences({ deletedAt: { $exists: false }, ...(input.verificationStatus && { verificationStatus: input.verificationStatus }) }, input.page, input.limit);
 	}
 
 	public async reviewMentorExperienceByAdmin(reviewerId: ObjectId, input: MentorExperienceReviewInput): Promise<MentorScholarshipExperience> {
-		const current: any = await this.mentorExperienceModel.findById(input.experienceId).lean().exec();
+		const current: any = await this.mentorExperienceModel.findOne({ _id: input.experienceId, deletedAt: { $exists: false } }).lean().exec();
 		if (!current) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
 		this.validateReview(current.verificationStatus, input.action, input.reason, 'mentor experience');
 		const verificationStatus = this.reviewStatus(input.action);
 		const result = await this.mentorExperienceModel.findOneAndUpdate(
-			{ _id: input.experienceId, verificationStatus: current.verificationStatus },
+			{ _id: input.experienceId, deletedAt: { $exists: false }, verificationStatus: current.verificationStatus },
 			{ $set: {
 				verificationStatus,
 				reviewedByMemberId: reviewerId,
@@ -262,9 +309,39 @@ export class MentorService {
 	private async aggregateExperiences(match: Record<string, unknown>, page: number, limit: number): Promise<MentorScholarshipExperiences> {
 		const result = await this.mentorExperienceModel.aggregate([
 			{ $match: match }, { $sort: { createdAt: -1 } },
+			{ $facet: { list: [
+				{ $skip: (page - 1) * limit }, { $limit: limit },
+				{ $lookup: { from: 'properties', localField: 'scholarshipId', foreignField: '_id', as: 'scholarship' } },
+				{ $unwind: { path: '$scholarship', preserveNullAndEmptyArrays: true } },
+			], metaCounter: [{ $count: 'total' }] } },
+		]).exec();
+		return result[0] ?? { list: [], metaCounter: [] };
+	}
+
+	private async aggregatePublicExperienceList(match: Record<string, unknown>, page: number, limit: number): Promise<PublicMentorExperienceList> {
+		const publicMatch = { ...match, deletedAt: { $exists: false }, verificationStatus: MentorVerificationStatus.VERIFIED };
+		const result = await this.mentorExperienceModel.aggregate([
+			{ $match: publicMatch }, { $sort: { createdAt: -1 } },
+			{ $lookup: { from: 'properties', localField: 'scholarshipId', foreignField: '_id', as: 'scholarship' } },
+			{ $unwind: '$scholarship' },
+			{ $match: { 'scholarship.publicationStatus': { $in: [ScholarshipStatus.PUBLISHED, ScholarshipStatus.CLOSED] } } },
+			{ $project: {
+				memberId: 1, scholarshipId: 1, universityName: 1, hostCountry: 1, degreeLevel: 1, fieldOfStudy: 1,
+				awardYear: 1, studyStartYear: 1, studyEndYear: 1, currentStatus: 1, experienceTitle: 1, experienceSummary: 1,
+				applicationTips: 1, interviewTips: 1, advice: 1, experienceImages: 1, createdAt: 1, updatedAt: 1,
+				scholarship: { _id: '$scholarship._id', scholarshipTitle: '$scholarship.scholarshipTitle', providerName: '$scholarship.providerName', hostCountry: '$scholarship.hostCountry', scholarshipImages: '$scholarship.scholarshipImages', publicationStatus: '$scholarship.publicationStatus' },
+			} },
 			{ $facet: { list: [{ $skip: (page - 1) * limit }, { $limit: limit }], metaCounter: [{ $count: 'total' }] } },
 		]).exec();
 		return result[0] ?? { list: [], metaCounter: [] };
+	}
+
+	private validateExperienceYears(input: MentorScholarshipExperienceInput | MentorScholarshipExperienceUpdate): void {
+		const { studyStartYear, studyEndYear, currentStatus } = input;
+		if (studyStartYear && studyEndYear && studyStartYear > studyEndYear) throw new BadRequestException('Study start year cannot be after study end year.');
+		if (currentStatus === 'AWARDED_NOT_STARTED' && studyEndYear) throw new BadRequestException('An awarded-not-started experience cannot have a study end year.');
+		if (currentStatus === 'CURRENTLY_STUDYING' && !studyStartYear) throw new BadRequestException('A currently studying experience requires a study start year.');
+		if (currentStatus === 'GRADUATED' && (!studyStartYear || !studyEndYear)) throw new BadRequestException('A graduated experience requires study start and end years.');
 	}
 
 	private validateReview(from: MentorVerificationStatus, action: MentorReviewAction, reason: string | undefined, target: string): void {

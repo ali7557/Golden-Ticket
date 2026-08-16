@@ -12,6 +12,11 @@ export class ProviderProfile {
 	@Field(() => String) officialWebsite: string;
 	@Field(() => String) country: string;
 	@Field(() => String) officialEmail: string;
+	@Field(() => String, { nullable: true }) organizationDescription?: string;
+	@Field(() => String, { nullable: true }) contactPersonName?: string;
+	@Field(() => String, { nullable: true }) contactPersonTitle?: string;
+	@Field(() => String, { nullable: true }) contactPhone?: string;
+	@Field(() => String, { nullable: true }) organizationLogo?: string;
 	@Field(() => ProviderVerificationStatus) verificationStatus: ProviderVerificationStatus;
 	@Field(() => String, { nullable: true }) reviewedByMemberId?: ObjectId;
 	@Field(() => Date, { nullable: true }) reviewedAt?: Date;

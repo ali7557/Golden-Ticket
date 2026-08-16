@@ -10,6 +10,8 @@ import { BoardArticleModule } from './board-article/board-article.module';
 import { GoogleAuthModule } from './google-auth/google-auth.module';
 import { TelegramAuthModule } from './telegram-auth/telegram-auth.module';
 import { AiModule } from './ai/ai.module';
+import { MentorModule } from './mentor/mentor.module';
+import { ProviderProfileModule } from './provider-profile/provider-profile.module';
 
 @Module({
   imports: [
@@ -24,6 +26,8 @@ import { AiModule } from './ai/ai.module';
     GoogleAuthModule,
     TelegramAuthModule,
     AiModule,
+    MentorModule,
+    ProviderProfileModule,
   ],
 })
 export class ComponentsModule {}

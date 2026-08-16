@@ -22,6 +22,11 @@ export class ProviderProfileService {
 			officialWebsite: input.officialWebsite,
 			country: input.country,
 			officialEmail: input.officialEmail,
+			organizationDescription: input.organizationDescription,
+			contactPersonName: input.contactPersonName,
+			contactPersonTitle: input.contactPersonTitle,
+			contactPhone: input.contactPhone,
+			organizationLogo: input.organizationLogo,
 			verificationDocuments: input.verificationDocuments,
 		};
 	}

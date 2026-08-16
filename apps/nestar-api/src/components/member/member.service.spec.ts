@@ -23,7 +23,12 @@ describe('MemberService authorization hardening', () => {
 		return member;
 	};
 
-	it.each([MemberType.AGENT, MemberType.ADMIN])('forces public signup requesting %s to USER', async (requestedType) => {
+	it.each([
+		['omitted', undefined],
+		['USER', MemberType.USER],
+		['AGENT', MemberType.AGENT],
+		['ADMIN', MemberType.ADMIN],
+	])('forces public signup requesting %s to USER', async (_label, requestedType) => {
 		mockCreatedMember();
 		await service.signup({
 			memberNick: 'student',
@@ -32,14 +37,19 @@ describe('MemberService authorization hardening', () => {
 			memberType: requestedType,
 		});
 
-		expect(memberModel.create).toHaveBeenCalledWith(expect.objectContaining({ memberType: MemberType.USER }));
-		expect(memberModel.create).not.toHaveBeenCalledWith(expect.objectContaining({ memberType: requestedType }));
+		expect(memberModel.create).toHaveBeenCalledWith({
+			memberNick: 'student',
+			memberPassword: 'hashed-password',
+			memberPhone: '01000000000',
+			memberType: MemberType.USER,
+		});
 	});
 
 	it.each([
-		['USER', MemberType.USER, MemberType.AGENT],
-		['AGENT', MemberType.AGENT, MemberType.ADMIN],
-	])('prevents a %s from changing role through updateMember', async (_label, currentType, requestedType) => {
+		['USER to AGENT', MemberType.USER, MemberType.AGENT],
+		['USER to ADMIN', MemberType.USER, MemberType.ADMIN],
+		['AGENT to ADMIN', MemberType.AGENT, MemberType.ADMIN],
+	])('prevents %s through updateMember', async (_label, currentType, requestedType) => {
 		const updated = { _id: memberId, memberType: currentType, memberStatus: MemberStatus.ACTIVE, memberNick: 'updated' };
 		const exec = jest.fn().mockResolvedValue(updated);
 		memberModel.findOneAndUpdate.mockReturnValue({ exec });
@@ -62,11 +72,20 @@ describe('MemberService authorization hardening', () => {
 		const updated = { _id: memberId, memberType: MemberType.USER, memberStatus: MemberStatus.ACTIVE, memberNick: 'newnick' };
 		memberModel.findOneAndUpdate.mockReturnValue({ exec: jest.fn().mockResolvedValue(updated) });
 
-		const result = await service.updateMember(memberId, { _id: memberId, memberNick: 'newnick', memberDesc: 'Updated profile' });
+		const profileUpdate = {
+			_id: memberId,
+			memberNick: 'newnick',
+			memberFullName: 'Golden Student',
+			memberPhone: '01011112222',
+			memberAddress: 'Seoul',
+			memberDesc: 'Updated profile',
+			memberImage: 'uploads/member/profile.jpg',
+		};
+		const result = await service.updateMember(memberId, profileUpdate);
 
 		expect(memberModel.findOneAndUpdate).toHaveBeenCalledWith(
 			{ _id: memberId, memberStatus: MemberStatus.ACTIVE },
-			{ _id: memberId, memberNick: 'newnick', memberDesc: 'Updated profile' },
+			profileUpdate,
 			{ new: true },
 		);
 		expect(result.accessToken).toBe('access-token');

@@ -11,7 +11,8 @@ import { shapeIntoMongoObjectId } from '../../libs/config';
 import { MentorProfile, MentorProfiles } from '../../libs/dto/mentor/mentor-profile';
 import { MentorApplicationReviewInput, MentorApplicationsInquiry, MentorProfileInput, MentorProfileUpdate } from '../../libs/dto/mentor/mentor-profile.input';
 import { MentorScholarshipExperience, MentorScholarshipExperiences } from '../../libs/dto/mentor/mentor-experience';
-import { MentorExperienceReviewInput, MentorExperiencesByScholarshipInput, MentorExperiencesInquiry, MentorScholarshipExperienceInput, MentorScholarshipExperienceUpdate } from '../../libs/dto/mentor/mentor-experience.input';
+import { MentorExperienceReviewInput, MentorExperiencesByScholarshipInput, MentorExperiencesInquiry, MentorProfilesInquiry, MentorScholarshipExperienceInput, MentorScholarshipExperienceUpdate } from '../../libs/dto/mentor/mentor-experience.input';
+import { PublicMentorDetail, PublicMentorExperience, PublicMentorExperienceList, PublicMentorProfiles } from '../../libs/dto/mentor/mentor-public';
 import { MentorService } from './mentor.service';
 
 @Resolver()
@@ -83,16 +84,35 @@ export class MentorResolver {
 	}
 
 	@UseGuards(WithoutGuard)
-	@Query(() => MentorScholarshipExperience)
+	@Query(() => PublicMentorExperience)
 	getMentorScholarshipExperience(@Args('experienceId') input: string) {
 		return this.mentorService.getMentorScholarshipExperience(shapeIntoMongoObjectId(input));
 	}
 
 	@UseGuards(WithoutGuard)
-	@Query(() => MentorScholarshipExperiences)
+	@Query(() => PublicMentorExperienceList)
 	getMentorExperiencesByScholarship(@Args('input') input: MentorExperiencesByScholarshipInput) {
 		input.scholarshipId = shapeIntoMongoObjectId(input.scholarshipId);
 		return this.mentorService.getMentorExperiencesByScholarship(input);
+	}
+
+	@UseGuards(WithoutGuard)
+	@Query(() => PublicMentorProfiles)
+	getMentors(@Args('input') input: MentorProfilesInquiry) {
+		return this.mentorService.getMentors(input);
+	}
+
+	@UseGuards(WithoutGuard)
+	@Query(() => PublicMentorDetail)
+	getMentorDetail(@Args('memberId') input: string) {
+		return this.mentorService.getMentorDetail(shapeIntoMongoObjectId(input));
+	}
+
+	@Roles(MemberType.USER, MemberType.AGENT)
+	@UseGuards(RolesGuard)
+	@Mutation(() => MentorScholarshipExperience)
+	removeMentorScholarshipExperience(@AuthMember('_id') memberId: ObjectId, @Args('experienceId') input: string) {
+		return this.mentorService.removeMentorScholarshipExperience(memberId, shapeIntoMongoObjectId(input));
 	}
 
 	@Roles(MemberType.ADMIN)

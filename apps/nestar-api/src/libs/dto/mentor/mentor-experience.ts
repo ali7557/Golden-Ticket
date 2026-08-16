@@ -3,6 +3,7 @@ import type { ObjectId } from 'mongoose';
 import { DegreeLevel } from '../../enums/property.enum';
 import { MentorExperienceCurrentStatus, MentorVerificationStatus } from '../../enums/mentor.enum';
 import { TotalCounter } from '../member/member';
+import { MentorScholarshipSummary } from './mentor-public';
 
 @ObjectType()
 export class MentorScholarshipExperience {
@@ -27,8 +28,10 @@ export class MentorScholarshipExperience {
 	@Field(() => String, { nullable: true }) reviewedByMemberId?: ObjectId;
 	@Field(() => Date, { nullable: true }) reviewedAt?: Date;
 	@Field(() => String, { nullable: true }) rejectionReason?: string;
+	@Field(() => Date, { nullable: true }) deletedAt?: Date;
 	@Field(() => Date) createdAt: Date;
 	@Field(() => Date) updatedAt: Date;
+	@Field(() => MentorScholarshipSummary, { nullable: true }) scholarship?: MentorScholarshipSummary;
 }
 
 @ObjectType()

@@ -7,6 +7,7 @@ import { TotalCounter } from '../member/member';
 export class MentorProfile {
 	@Field(() => String) _id: ObjectId;
 	@Field(() => String) memberId: ObjectId;
+	@Field(() => String, { nullable: true }) homeCountry?: string;
 	@Field(() => String, { nullable: true }) biography?: string;
 	@Field(() => [String], { nullable: true }) expertise?: string[];
 	@Field(() => [String], { nullable: true }) languages?: string[];

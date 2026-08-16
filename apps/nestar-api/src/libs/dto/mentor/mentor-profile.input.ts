@@ -1,10 +1,11 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
-import { ArrayMaxSize, ArrayMinSize, IsBoolean, IsOptional, Length, MaxLength, Min } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsBoolean, IsOptional, Length, Matches, MaxLength, Min } from 'class-validator';
 import type { ObjectId } from 'mongoose';
 import { MentorReviewAction, MentorVerificationStatus } from '../../enums/mentor.enum';
 
 @InputType()
 export class MentorProfileInput {
+	@Matches(/^[A-Z]{2}$/) @Field(() => String) homeCountry: string;
 	@Length(20, 3000) @Field(() => String) biography: string;
 	@ArrayMinSize(1) @ArrayMaxSize(20) @Field(() => [String]) expertise: string[];
 	@ArrayMinSize(1) @ArrayMaxSize(10) @Field(() => [String]) languages: string[];

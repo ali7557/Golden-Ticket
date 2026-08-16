@@ -29,6 +29,7 @@ export class MemberService {
 
 	public async signup(input: MemberInput): Promise<Member> {
 		input.memberPassword = await this.authService.hashPassword(input.memberPassword);
+		input.memberType = MemberType.USER;
 		try {
 			const result = await this.memberModel.create(input);
 			result.accessToken = await this.authService.createToken(result);
@@ -63,6 +64,8 @@ export class MemberService {
 	}
 
 	public async updateMember(memberId: ObjectId, input: MemberUpdate): Promise<Member> {
+		delete input.memberType;
+		delete input.memberStatus;
 		const result = await this.memberModel
 			.findOneAndUpdate(
 				{

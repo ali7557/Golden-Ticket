@@ -17,31 +17,81 @@ import { createWriteStream, mkdirSync, unlinkSync } from 'fs';
 import { dirname } from 'path';
 import { Message } from '../../libs/enums/common.enum';
 import { MemberStatus } from '../../libs/enums/member.enum';
+import { MentorStatus, MentorVerificationStatus } from '../../libs/enums/mentor.enum';
+import { InjectModel } from '@nestjs/mongoose';
+import { Model } from 'mongoose';
+import { MentorProfile } from '../../libs/dto/mentor/mentor-profile';
+
+const PROVIDER_VERIFICATION_TARGET = 'provider-verification';
+const PROVIDER_LOGO_TARGET = 'provider-logo';
+const MENTOR_EXPERIENCE_TARGET = 'mentor-experience';
+const PROVIDER_VERIFICATION_MAX_FILES = 10;
+
+const uploadDirectories: Record<string, string> = {
+    member: 'uploads/member',
+    property: 'uploads/property',
+    article: 'uploads/article',
+    [PROVIDER_VERIFICATION_TARGET]: 'uploads/provider-verification',
+    [PROVIDER_LOGO_TARGET]: 'uploads/provider-logo',
+    [MENTOR_EXPERIENCE_TARGET]: 'uploads/mentor-experience',
+};
 
 @Resolver()
 export class MemberResolver {
-    constructor (private readonly memberService: MemberService) {}
+    constructor (
+        private readonly memberService: MemberService,
+        @InjectModel('MentorProfile') private readonly mentorProfileModel: Model<MentorProfile>,
+    ) {}
 
-    private validateUploadTarget(target: String, member: Member): string {
+    private async validateUploadTarget(target: String, member: Member): Promise<string> {
         const normalized = String(target);
-        if (!['member', 'property', 'article'].includes(normalized)) {
+        if (!uploadDirectories[normalized]) {
             throw new BadRequestException('Invalid upload target.');
         }
+		if ([PROVIDER_VERIFICATION_TARGET, PROVIDER_LOGO_TARGET].includes(normalized)) {
+			const allowedRole = member.memberType === MemberType.USER || member.memberType === MemberType.ADMIN;
+			if (!allowedRole || member.memberStatus !== MemberStatus.ACTIVE) {
+				throw new BadRequestException('Only active users and administrators may upload provider files.');
+			}
+		}
+		if (normalized === MENTOR_EXPERIENCE_TARGET) {
+			const currentMember = await this.memberService.getMember(null as any, member._id);
+			if (currentMember.memberStatus !== MemberStatus.ACTIVE) throw new BadRequestException('Only verified active mentors may upload experience images.');
+			const profile = await this.mentorProfileModel.findOne({
+				memberId: member._id,
+				verificationStatus: MentorVerificationStatus.VERIFIED,
+				mentorStatus: MentorStatus.ACTIVE,
+			}).select('_id').lean().exec();
+			if (!profile) throw new BadRequestException('Only verified active mentors may upload experience images.');
+		}
         if (normalized === 'property' && (member.memberType === MemberType.USER || member.memberStatus !== MemberStatus.ACTIVE)) {
             throw new BadRequestException('Only active agents and administrators may upload scholarship images.');
         }
         return normalized;
     }
 
+	private validateUploadFile(filename: string, mimetype: string, target: string): string {
+		if (!filename || /[\\/]/.test(filename)) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
+		const extension = filename.toLowerCase().split('.').pop();
+		const imageExtensionValid = mimetype === 'image/png'
+			? extension === 'png'
+			: (mimetype === 'image/jpg' || mimetype === 'image/jpeg') && (extension === 'jpg' || extension === 'jpeg');
+		if (imageExtensionValid) return `.${extension}`;
+		if (target === PROVIDER_VERIFICATION_TARGET && mimetype === 'application/pdf' && extension === 'pdf') return '.pdf';
+		throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
+	}
+
+	private buildUploadPath(target: string, extension: string): string {
+		return `${uploadDirectories[target]}/${getSerialForImage(`upload${extension}`)}`;
+	}
+
     private async saveUpload(file: FileUpload, target: string): Promise<string> {
         const { filename, mimetype, createReadStream } = file;
-        if (!filename) throw new BadRequestException(Message.UPLOAD_FAILED);
-        if (!validMimeTypes.includes(mimetype)) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
-		const extension = filename.toLowerCase().split('.').pop();
-		const validExtension = mimetype === 'image/png' ? extension === 'png' : extension === 'jpg' || extension === 'jpeg';
-		if (!validExtension) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
-
-        const url = `uploads/${target}/${getSerialForImage(filename)}`;
+		if (!filename) throw new BadRequestException(Message.UPLOAD_FAILED);
+		const allowedMimeTypes = target === PROVIDER_VERIFICATION_TARGET ? [...validMimeTypes, 'application/pdf'] : validMimeTypes;
+		if (!allowedMimeTypes.includes(mimetype)) throw new BadRequestException(Message.PROVIDE_ALLOWED_FORMAT);
+		const extension = this.validateUploadFile(filename, mimetype, target);
+		const url = this.buildUploadPath(target, extension);
         mkdirSync(dirname(url), { recursive: true });
         const stream = createReadStream();
         const output = createWriteStream(url);
@@ -169,7 +219,7 @@ export class MemberResolver {
             console.log('Mutation: imageUploader');
 
             if (!filename) throw new BadRequestException(Message.UPLOAD_FAILED);
-        return this.saveUpload({ createReadStream, filename, mimetype } as FileUpload, this.validateUploadTarget(target, member));
+        return this.saveUpload({ createReadStream, filename, mimetype } as FileUpload, await this.validateUploadTarget(target, member));
     }
 
     @UseGuards(AuthGuard)
@@ -181,8 +231,10 @@ export class MemberResolver {
     @AuthMember() member: Member,
     ): Promise<string[]> {
         console.log('Mutation: imagesUploader');
-        if (!files.length || files.length > MAX_PROPERTY_IMAGES) throw new BadRequestException(`Upload between 1 and ${MAX_PROPERTY_IMAGES} images.`);
-        const safeTarget = this.validateUploadTarget(target, member);
+        const safeTarget = await this.validateUploadTarget(target, member);
+		if (safeTarget === PROVIDER_LOGO_TARGET) throw new BadRequestException('Provider logos must be uploaded one file at a time.');
+		const maxFiles = safeTarget === PROVIDER_VERIFICATION_TARGET ? PROVIDER_VERIFICATION_MAX_FILES : MAX_PROPERTY_IMAGES;
+		if (!files.length || files.length > maxFiles) throw new BadRequestException(`Upload between 1 and ${maxFiles} files.`);
         const uploaded: string[] = [];
         try {
             for (const file of files) uploaded.push(await this.saveUpload(await file, safeTarget));
