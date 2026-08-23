@@ -1,5 +1,5 @@
 import { Schema } from 'mongoose';
-import { BoardArticleCategory, BoardArticleStatus } from '../libs/enums/board-article.enum';
+import { BoardArticleCategory, BoardArticleStatus, BoardArticleStoryTopic } from '../libs/enums/board-article.enum';
 
 const BoardArticleSchema = new Schema(
 	{
@@ -7,6 +7,22 @@ const BoardArticleSchema = new Schema(
 			type: String,
 			enum: BoardArticleCategory,
 			required: true,
+		},
+
+		storyTopic: {
+			type: String,
+			enum: BoardArticleStoryTopic,
+			index: true,
+		},
+
+		relatedScholarshipId: {
+			type: Schema.Types.ObjectId,
+			ref: 'Property',
+			index: true,
+		},
+
+		youtubeUrl: {
+			type: String,
 		},
 
 		articleStatus: {

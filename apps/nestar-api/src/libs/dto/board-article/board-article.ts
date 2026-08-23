@@ -1,5 +1,5 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
-import { BoardArticleCategory, BoardArticleStatus } from '../../enums/board-article.enum';
+import { BoardArticleCategory, BoardArticleStatus, BoardArticleStoryTopic } from '../../enums/board-article.enum';
 import type { ObjectId } from 'mongoose';
 import { Member, TotalCounter } from '../member/member';
 import { MeLiked } from '../like/like';
@@ -11,6 +11,15 @@ export class BoardArticle {
 
 	@Field(() => BoardArticleCategory)
 	articleCategory: BoardArticleCategory;
+
+	@Field(() => BoardArticleStoryTopic, { nullable: true })
+	storyTopic?: BoardArticleStoryTopic | null;
+
+	@Field(() => String, { nullable: true })
+	relatedScholarshipId?: ObjectId | null;
+
+	@Field(() => String, { nullable: true })
+	youtubeUrl?: string | null;
 
 	@Field(() => BoardArticleStatus)
 	articleStatus: BoardArticleStatus;

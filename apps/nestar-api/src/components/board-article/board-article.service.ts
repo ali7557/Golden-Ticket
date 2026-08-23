@@ -19,12 +19,14 @@ import { LikeService } from '../like/like.service';
 export class BoardArticleService {
     constructor(
         @InjectModel('BoardArticle') private readonly boardArticleModel: Model<BoardArticle>,
+        @InjectModel('Property') private readonly propertyModel: Model<T>,
         private memberService: MemberService,
         private viewService: ViewService,
         private likeService: LikeService,
     ) {}
 
     public async createBoardArticle(memberId: ObjectId, input: BoardArticleInput): Promise<BoardArticle> {
+        await this.validateStoryFields(input);
         input.memberId = memberId;
         try {
             const result = await this.boardArticleModel.create(input);
@@ -70,8 +72,21 @@ export class BoardArticleService {
         return targetBoardArticle;
     }
 
+    public async getMyBoardArticle(memberId: ObjectId, articleId: ObjectId): Promise<BoardArticle> {
+        const search: T = {
+            _id: articleId,
+            memberId,
+            articleStatus: BoardArticleStatus.ACTIVE,
+        };
+
+        const targetBoardArticle = await this.boardArticleModel.findOne(search).lean().exec();
+        if (!targetBoardArticle) throw new InternalServerErrorException(Message.NO_DATA_FOUND);
+        return targetBoardArticle;
+    }
+
     public async updateBoardArticle(memberId: ObjectId, input: BoardArticleUpdate): Promise<BoardArticle> {
         const { _id, articleStatus } = input;
+        await this.validateStoryFields(input);
 
         const result = await this.boardArticleModel
             .findOneAndUpdate({
@@ -95,11 +110,19 @@ export class BoardArticleService {
     }
 
     public async getBoardArticles(memberId: ObjectId, input: BoardArticlesInquiry): Promise<BoardArticles> {
-        const { articleCategory, text } = input.search;
+        const { articleCategory, storyTopic, relatedScholarshipId, text } = input.search;
         const match: T = { articleStatus: BoardArticleStatus.ACTIVE };
         const sort: T = { [input?.sort ?? "createdAt"]: input?.direction ?? Direction.DESC };
 
         if(articleCategory) match.articleCategory = articleCategory;
+        if(storyTopic) match.storyTopic = storyTopic;
+        if(relatedScholarshipId) {
+            try {
+                match.relatedScholarshipId = shapeIntoMongoObjectId(relatedScholarshipId);
+            } catch {
+                throw new BadRequestException('Invalid scholarship reference.');
+            }
+        }
         if(text) match.articleTitle = { $regex: new RegExp(text, "i") };
         if(input.search?.memberId) {
             match.memberId = shapeIntoMongoObjectId(input.search.memberId);
@@ -180,6 +203,7 @@ export class BoardArticleService {
 
     public async updateBoardArticleByAdmin(input: BoardArticleUpdate): Promise<BoardArticle> {
         const { _id, articleStatus } = input;
+        await this.validateStoryFields(input);
 
         const result = await this.boardArticleModel
             .findOneAndUpdate({
@@ -226,5 +250,38 @@ export class BoardArticleService {
 		}
 
 		return result;
+    }
+
+    private async validateStoryFields(input: BoardArticleInput | BoardArticleUpdate): Promise<void> {
+        if (input.relatedScholarshipId !== undefined && input.relatedScholarshipId !== null) {
+            try {
+                input.relatedScholarshipId = shapeIntoMongoObjectId(input.relatedScholarshipId);
+            } catch {
+                throw new BadRequestException('Invalid scholarship reference.');
+            }
+            if (!(await this.propertyModel.exists({ _id: input.relatedScholarshipId }))) {
+                throw new BadRequestException('Scholarship reference not found.');
+            }
+        }
+
+        if (input.youtubeUrl !== undefined && input.youtubeUrl !== null && !this.isYoutubeUrl(input.youtubeUrl)) {
+            throw new BadRequestException('Invalid YouTube URL.');
+        }
+    }
+
+    private isYoutubeUrl(value: string): boolean {
+        try {
+            const url = new URL(value);
+            const authority = value.slice(value.indexOf('//') + 2).split(/[/?#]/, 1)[0];
+            if (authority.includes(':')) return false;
+            if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
+            if (url.hostname === 'youtu.be') {
+                return url.pathname.split('/').filter(Boolean).length === 1;
+            }
+            if (!['youtube.com', 'www.youtube.com', 'm.youtube.com'].includes(url.hostname)) return false;
+            return url.pathname === '/watch' && Boolean(url.searchParams.get('v')?.trim());
+        } catch {
+            return false;
+        }
     }
 }

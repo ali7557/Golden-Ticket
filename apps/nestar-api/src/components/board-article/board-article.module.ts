@@ -7,12 +7,14 @@ import { AuthModule } from '../auth/auth.module';
 import { MemberModule } from '../member/member.module';
 import { ViewModule } from '../view/view.module';
 import { LikeModule } from '../like/like.module';
+import PropertySchema from '../../schemas/Property.model';
 
 @Module({
     imports: [
         MongooseModule.forFeature([
             {name: "BoardArticle", schema: BoardArticleSchema}
         ]),
+        MongooseModule.forFeature([{ name: 'Property', schema: PropertySchema }]),
         AuthModule,
         MemberModule,
         ViewModule,

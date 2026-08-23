@@ -43,6 +43,17 @@ export class BoardArticleResolver {
 	}
 
 	@UseGuards(AuthGuard)
+	@Query((returns) => BoardArticle)
+	public async getMyBoardArticle(
+		@Args('articleId') input: string,
+		@AuthMember('_id') memberId: ObjectId,
+	): Promise<BoardArticle> {
+		console.log('Query: getMyBoardArticle');
+		const articleId = shapeIntoMongoObjectId(input);
+		return await this.boardArticleService.getMyBoardArticle(memberId, articleId);
+	}
+
+	@UseGuards(AuthGuard)
 	@Mutation((returns) => BoardArticle)
 	public async updateBoardArticle(
 		@Args('input') input: BoardArticleUpdate,

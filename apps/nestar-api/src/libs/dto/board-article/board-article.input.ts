@@ -1,7 +1,7 @@
 import { Field, InputType, Int } from '@nestjs/graphql';
 import { IsIn, IsNotEmpty, IsOptional, Length, Min } from 'class-validator';
 import type { ObjectId } from 'mongoose';
-import { BoardArticleCategory, BoardArticleStatus } from '../../enums/board-article.enum';
+import { BoardArticleCategory, BoardArticleStatus, BoardArticleStoryTopic } from '../../enums/board-article.enum';
 import { Direction } from '../../enums/common.enum';
 import { availableBoardArticleSorts } from '../../config';
 
@@ -10,6 +10,18 @@ export class BoardArticleInput {
 	@IsNotEmpty()
 	@Field(() => BoardArticleCategory)
 	articleCategory: BoardArticleCategory;
+
+	@IsOptional()
+	@Field(() => BoardArticleStoryTopic, { nullable: true })
+	storyTopic?: BoardArticleStoryTopic | null;
+
+	@IsOptional()
+	@Field(() => String, { nullable: true })
+	relatedScholarshipId?: ObjectId | null;
+
+	@IsOptional()
+	@Field(() => String, { nullable: true })
+	youtubeUrl?: string | null;
 
 	@IsNotEmpty()
 	@Length(3, 120)
@@ -33,6 +45,14 @@ class BAISearch {
 	@IsOptional()
 	@Field(() => BoardArticleCategory, { nullable: true })
 	articleCategory?: BoardArticleCategory;
+
+	@IsOptional()
+	@Field(() => BoardArticleStoryTopic, { nullable: true })
+	storyTopic?: BoardArticleStoryTopic;
+
+	@IsOptional()
+	@Field(() => String, { nullable: true })
+	relatedScholarshipId?: ObjectId;
 
 	@IsOptional()
 	@Field(() => String, { nullable: true })
