@@ -66,6 +66,7 @@ export class MemberService {
 	public async updateMember(memberId: ObjectId, input: MemberUpdate): Promise<Member> {
 		delete input.memberType;
 		delete input.memberStatus;
+		await this.hashUpdatedPassword(input);
 		const result = await this.memberModel
 			.findOneAndUpdate(
 				{
@@ -188,9 +189,18 @@ export class MemberService {
 	}
 
 	public async updateMemberByAdmin(input: MemberUpdate): Promise<Member> {
+		await this.hashUpdatedPassword(input);
 		const result = await this.memberModel.findOneAndUpdate({ _id: input._id }, input, { new: true }).exec();
 		if (!result) throw new InternalServerErrorException(Message.UPDATE_FAILED);
 		return result;
+	}
+
+	private async hashUpdatedPassword(input: MemberUpdate): Promise<void> {
+		if (input.memberPassword === undefined) return;
+		if (typeof input.memberPassword !== 'string' || input.memberPassword.length < 5 || input.memberPassword.length > 12) {
+			throw new BadRequestException('memberPassword must be between 5 and 12 characters.');
+		}
+		input.memberPassword = await this.authService.hashPassword(input.memberPassword);
 	}
 
 	public async memberStatsEditor(input: StatisticModifier): Promise<Member> {

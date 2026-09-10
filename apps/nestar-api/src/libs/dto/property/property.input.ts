@@ -4,7 +4,7 @@ import { ArrayMaxSize, ArrayMinSize, IsDate, IsEmail, IsIn, IsInt, IsNotEmpty, I
 import type { ObjectId } from 'mongoose';
 import { availablePropertySorts } from '../../config';
 import { Direction } from '../../enums/common.enum';
-import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipStatus, ScholarshipSubmissionAction, ScholarshipType } from '../../enums/property.enum';
+import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipProgram, ScholarshipStatus, ScholarshipSubmissionAction, ScholarshipType } from '../../enums/property.enum';
 
 const country = /^(ALL|[A-Z]{2})$/;
 const imagePath = /^uploads\/property\/[A-Za-z0-9-]+\.(png|jpe?g)$/i;
@@ -16,6 +16,7 @@ export class PropertyInput {
 	@Matches(/^[A-Z]{2}$/) @Field(() => String) hostCountry: string;
 	@ArrayMinSize(1) @ArrayMaxSize(8) @Field(() => [DegreeLevel]) degreeLevels: DegreeLevel[];
 	@Field(() => ScholarshipType) scholarshipType: ScholarshipType;
+	@IsOptional() @Field(() => ScholarshipProgram, { nullable: true }) scholarshipProgram?: ScholarshipProgram;
 	@Field(() => FundingCoverage) fundingCoverage: FundingCoverage;
 	@ArrayMinSize(1) @ArrayMaxSize(20) @Field(() => [String]) fieldOfStudy: string[];
 	@Length(2, 500) @Field(() => String) languageRequirement: string;
@@ -23,6 +24,8 @@ export class PropertyInput {
 	@Type(() => Date) @IsDate() @Field(() => Date) applicationDeadline: Date;
 	@IsUrl({ protocols: ['http', 'https'], require_protocol: true }) @Field(() => String) officialApplicationUrl: string;
 	@Length(20, 10000) @Field(() => String) description: string;
+	@IsOptional() @Matches(imagePath) @Field(() => String, { nullable: true }) scholarshipLogo?: string;
+	@IsOptional() @Matches(imagePath) @Field(() => String, { nullable: true }) scholarshipCoverImage?: string;
 	@ArrayMinSize(1) @ArrayMaxSize(5) @Matches(imagePath, { each: true }) @Field(() => [String]) scholarshipImages: string[];
 	@IsOptional() @Field(() => ScholarshipSubmissionAction, { nullable: true }) submissionAction?: ScholarshipSubmissionAction;
 	@IsOptional() @MaxLength(300) @Field(() => String, { nullable: true }) shortDescription?: string;
@@ -58,6 +61,7 @@ class PropertySearch {
 	@IsOptional() @Field(() => [String], { nullable: true }) hostCountries?: string[];
 	@IsOptional() @Field(() => [DegreeLevel], { nullable: true }) degreeLevels?: DegreeLevel[];
 	@IsOptional() @Field(() => [ScholarshipType], { nullable: true }) scholarshipTypes?: ScholarshipType[];
+	@IsOptional() @Field(() => [ScholarshipProgram], { nullable: true }) scholarshipPrograms?: ScholarshipProgram[];
 	@IsOptional() @Field(() => [FundingCoverage], { nullable: true }) fundingCoverages?: FundingCoverage[];
 	@IsOptional() @Field(() => [String], { nullable: true }) fieldsOfStudy?: string[];
 	@IsOptional() @Field(() => String, { nullable: true }) languageRequirement?: string;

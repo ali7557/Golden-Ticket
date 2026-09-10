@@ -27,6 +27,13 @@ export enum ScholarshipType {
 }
 registerEnumType(ScholarshipType, { name: 'ScholarshipType' });
 
+export enum ScholarshipProgram {
+	GKS = 'GKS', MEXT = 'MEXT', ERASMUS_PLUS = 'ERASMUS_PLUS', CHEVENING = 'CHEVENING',
+	FULBRIGHT = 'FULBRIGHT', DAAD = 'DAAD', STIPENDIUM_HUNGARICUM = 'STIPENDIUM_HUNGARICUM',
+	TURKIYE_SCHOLARSHIPS = 'TURKIYE_SCHOLARSHIPS', CSC = 'CSC', AUSTRALIA_AWARDS = 'AUSTRALIA_AWARDS', OTHER = 'OTHER',
+}
+registerEnumType(ScholarshipProgram, { name: 'ScholarshipProgram' });
+
 export enum FundingCoverage {
 	FULLY_FUNDED = 'FULLY_FUNDED', PARTIALLY_FUNDED = 'PARTIALLY_FUNDED', TUITION_ONLY = 'TUITION_ONLY',
 	STIPEND = 'STIPEND', TRAVEL_SUPPORT = 'TRAVEL_SUPPORT', OTHER = 'OTHER',
@@ -39,5 +46,11 @@ export enum ScholarshipStatus {
 }
 registerEnumType(ScholarshipStatus, { name: 'ScholarshipStatus' });
 
-export enum ScholarshipSubmissionAction { SAVE_DRAFT = 'SAVE_DRAFT', SUBMIT_FOR_REVIEW = 'SUBMIT_FOR_REVIEW', ARCHIVE = 'ARCHIVE' }
+export enum ScholarshipSubmissionAction {
+	SAVE_DRAFT = 'SAVE_DRAFT',
+	PUBLISH = 'PUBLISH',
+	/** @deprecated Verified providers publish directly. Retained for client compatibility. */
+	SUBMIT_FOR_REVIEW = 'SUBMIT_FOR_REVIEW',
+	ARCHIVE = 'ARCHIVE',
+}
 registerEnumType(ScholarshipSubmissionAction, { name: 'ScholarshipSubmissionAction' });

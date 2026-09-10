@@ -1,0 +1,209 @@
+#my-page {
+	.mentor-workspace { display: flex; flex-direction: column; gap: 18px; color: #2b2235; }
+	.mentor-kicker { color: #7650c8; font-size: 10px; font-weight: 800; letter-spacing: .12em; }
+	.mentor-loading { min-height: 240px; display: flex; align-items: center; justify-content: center; gap: 12px; color: #766d80; }
+	.mentor-onboarding-empty { min-height: 500px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 13px; text-align: center; }
+	.mentor-onboarding-empty h2 { margin: 4px 0 0; font-size: 27px; }
+	.mentor-onboarding-empty p { max-width: 430px; margin: 0 0 8px; color: #756c7e; line-height: 1.6; }
+	.mentor-onboarding-empty .MuiAlert-root { width: min(100%, 560px); }
+	.mentor-empty-icon { width: 62px; height: 62px; display: grid; place-items: center; border-radius: 18px; background: #eee8fb; color: #6841b4; }
+	.mentor-empty-icon svg { font-size: 31px; }
+	.mentor-completeness-card { padding: 22px 24px; display: flex; align-items: center; justify-content: space-between; gap: 28px; border: 1px solid #e5dcf3; border-radius: 16px; background: linear-gradient(135deg, #fbf9ff, #f1ebfb); }
+	.mentor-completeness-card h2 { margin: 6px 0 4px; font-size: 22px; }
+	.mentor-completeness-card p { margin: 0; color: #766d80; font-size: 13px; }
+	.mentor-progress { width: 230px; flex: 0 0 230px; display: grid; grid-template-columns: auto 1fr; align-items: end; gap: 3px 10px; }
+	.mentor-progress strong { color: #6036aa; font-size: 25px; line-height: 1; }
+	.mentor-progress span { color: #766d80; font-size: 11px; font-weight: 700; }
+	.mentor-progress .MuiLinearProgress-root { height: 7px; grid-column: 1 / -1; margin-top: 5px; border-radius: 99px; background: #ddd1ef; }
+	.mentor-progress .MuiLinearProgress-bar { border-radius: 99px; background: #6c42b7; }
+	.mentor-editor-card { padding: 22px 24px; display: flex; flex-direction: column; gap: 18px; border: 1px solid #e8e2ed; border-radius: 16px; background: #fff; }
+	.mentor-editor-card > header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+	.mentor-editor-card > header > div { display: flex; align-items: flex-start; gap: 12px; }
+	.mentor-editor-card > header > div > span { width: 30px; height: 30px; display: grid; flex: 0 0 30px; place-items: center; border-radius: 9px; background: #eee8fb; color: #6841b4; font-size: 11px; font-weight: 800; }
+	.mentor-editor-card h3 { margin: 0; font-size: 17px; }
+	.mentor-editor-card header p { margin: 4px 0 0; color: #7b7184; font-size: 12px; }
+	.mentor-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+	.mentor-full-field { grid-column: 1 / -1; }
+	.mentor-availability { min-height: 56px; margin: 0; padding: 0 12px; border: 1px solid #d8d1de; border-radius: 5px; }
+	.mentor-profile-actions { display: flex; justify-content: flex-end; }
+	.mentor-experience-list { display: flex; flex-direction: column; gap: 12px; }
+	.mentor-experience-card { padding: 17px 18px; border: 1px solid #e8e2ed; border-radius: 13px; background: #fcfbfd; }
+	.mentor-experience-main { display: flex; justify-content: space-between; gap: 20px; }
+	.mentor-experience-main > div:first-child { display: flex; min-width: 0; flex-direction: column; align-items: flex-start; gap: 4px; }
+	.mentor-experience-card h4 { margin: 5px 0 0; color: #2b2235; font-size: 16px; }
+	.mentor-experience-card p { margin: 0; color: #5f5569; font-size: 13px; font-weight: 700; }
+	.mentor-experience-card span:not(.MuiChip-label) { color: #817789; font-size: 12px; }
+	.mentor-card-actions { display: flex; align-items: flex-start; gap: 3px; }
+	.mentor-experience-card .MuiAlert-root { margin-top: 12px; }
+	.mentor-experience-empty { min-height: 145px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; border: 1px dashed #d9d0e5; border-radius: 13px; color: #84798e; }
+	.mentor-experience-empty svg { color: #8b69c5; }
+	.mentor-experience-empty strong { color: #4c4255; font-size: 13px; }
+	.mentor-experience-empty span { font-size: 12px; }
+}
+
+#my-page .unified-profile-workspace {
+	.provider-workspace { overflow: hidden; }
+	.provider-workspace > header > div > span svg { width: 18px; height: 18px; }
+	.provider-summary > .MuiButton-root { align-self: flex-start; }
+	.provider-status { font-weight: 750; }
+	.provider-status-pending { background: #fff1d9; color: #9c651d; }
+	.provider-status-verified { background: #e4f5eb; color: #287a56; }
+	.provider-status-rejected { background: #f9e8e9; color: #a24e55; }
+	.provider-status-suspended { background: #ece9ed; color: #675e6c; }
+	.provider-logo-preview { width: 104px; height: 104px; border: 1px solid #e5ddec; border-radius: 14px; object-fit: contain; background: #fff; }
+	.provider-summary-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+	.provider-summary-grid > span { display: flex; min-width: 0; flex-direction: column; gap: 4px; color: #665c70; font-size: 13px; overflow-wrap: anywhere; }
+	.provider-summary-grid strong { color: #3d3347; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+	.provider-summary-grid a { color: #6840ad; }
+	.provider-summary-wide { grid-column: 1 / -1; line-height: 1.55; }
+	.provider-upload-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+	.provider-upload-grid > div { min-width: 0; padding: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; border: 1px dashed #d8cce5; border-radius: 12px; background: #faf8fc; }
+	.provider-upload-grid strong { color: #463b50; font-size: 13px; }
+	.provider-upload-grid span { color: #817789; font-size: 11px; line-height: 1.45; }
+	.provider-document-list { width: 100%; display: flex; flex-wrap: wrap; gap: 7px; }
+	.provider-document-list .MuiChip-root { max-width: 100%; }
+	.provider-logo-control { display: flex; align-items: center; gap: 10px; }
+	.provider-logo-control img { width: 72px; height: 72px; border-radius: 10px; object-fit: contain; background: #fff; }
+	.provider-actions { justify-content: flex-end; }
+}
+
+@media (max-width: 760px) {
+	#my-page .unified-profile-workspace {
+		.provider-summary-grid, .provider-upload-grid { grid-template-columns: 1fr; }
+		.provider-summary-wide { grid-column: auto; }
+		.provider-actions { align-items: stretch; flex-direction: column-reverse; }
+		.provider-actions .MuiButton-root { width: 100%; }
+	}
+}
+
+.mentor-experience-dialog {
+	.MuiDialog-paper { border-radius: 18px; }
+	.MuiDialogTitle-root { display: flex; flex-direction: column; color: #2b2235; font-weight: 750; }
+	.MuiDialogTitle-root span { margin-top: 3px; color: #7b7184; font-size: 12px; font-weight: 400; }
+	.mentor-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+	.mentor-full-field { grid-column: 1 / -1; }
+	.mentor-scholarship-option { display: flex; flex-direction: column; }
+	.mentor-scholarship-option span { color: #80758a; font-size: 12px; }
+	.mentor-experience-narrative, .mentor-experience-narrative .MuiInputBase-root { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+	.mentor-experience-narrative .MuiOutlinedInput-root { min-height: 154px; height: auto; padding: 14px; align-items: flex-start; overflow: visible; border-radius: 10px; box-sizing: border-box; }
+	.mentor-experience-narrative textarea.MuiOutlinedInput-input { width: 100% !important; min-width: 0; max-width: 100%; padding: 0; box-sizing: border-box; overflow-x: hidden; overflow-y: auto !important; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; line-height: 1.55; resize: none; }
+	.mentor-experience-narrative .MuiFormHelperText-root { margin-top: 7px; line-height: 1.45; }
+	.mentor-experience-images { display: flex; align-items: flex-start; flex-direction: column; gap: 10px; }
+	.mentor-experience-images h3 { margin: 0; color: #403647; font-size: 13px; font-weight: 700; line-height: 1.4; }
+	.mentor-experience-images h3 span { color: #80758a; font-size: 11px; font-weight: 400; }
+	.mentor-image-list { display: flex; flex-wrap: wrap; gap: 10px; }
+	.mentor-image-list > div { position: relative; width: 84px; height: 72px; overflow: hidden; border: 1px solid #e2d9e9; border-radius: 9px; background: #f7f3fa; }
+	.mentor-image-list img { width: 84px; height: 72px; display: block; border-radius: 8px; object-fit: cover; }
+	.mentor-image-list .MuiChip-root { position: absolute; right: 4px; bottom: 4px; height: 21px; border: 1px solid rgba(255,255,255,.8); background: rgba(44,34,52,.78); color: #fff; font-size: 9px; backdrop-filter: blur(3px); }
+	.mentor-image-list .MuiChip-deleteIcon { width: 15px; height: 15px; color: #fff; }
+}
+
+@media (max-width: 760px) {
+	#my-page {
+		.mentor-completeness-card { align-items: stretch; flex-direction: column; }
+		.mentor-progress { width: 100%; flex-basis: auto; }
+		.mentor-editor-card { padding: 18px 16px; }
+		.mentor-editor-card > header, .mentor-experience-main { align-items: stretch; flex-direction: column; }
+		.mentor-editor-card > header > .MuiButton-root { align-self: flex-start; }
+		.mentor-form-grid { grid-template-columns: 1fr; }
+		.mentor-full-field { grid-column: auto; }
+		.mentor-card-actions { align-self: flex-start; }
+	}
+	.mentor-experience-dialog .mentor-form-grid { grid-template-columns: 1fr; }
+	.mentor-experience-dialog .mentor-full-field { grid-column: auto; }
+}
+
+/* Unified My Profile workspace overrides */
+#my-page .unified-profile-workspace {
+	.mentor-section-stack { display: flex; flex-direction: column; gap: 16px; }
+	.mentor-onboarding-empty { min-height: 310px; padding: 34px 24px; border: 1px solid #e6ddef; border-radius: 18px; background: linear-gradient(145deg, #fff, #faf7ff); box-shadow: 0 8px 24px rgba(54,35,83,.04); }
+	.mentor-onboarding-benefits { margin: 6px 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px 22px; color: #655b6e; text-align: left; }
+	.mentor-onboarding-benefits span { display: flex; align-items: center; gap: 6px; font-size: 11px; }
+	.mentor-onboarding-benefits svg { width: 15px; height: 15px; padding: 2px; border-radius: 50%; background: #e3f2e9; color: #317655; }
+	.mentor-editor-card { box-shadow: 0 7px 22px rgba(54,35,83,.04); }
+	.mentor-editor-card .MuiButton-contained { border-radius: 9px; background: #6840ad; font-size: 11px; font-weight: 750; box-shadow: none; text-transform: none; }
+	.mentor-experience-locked { min-height: 96px; padding: 16px 18px; display: flex; align-items: center; gap: 13px; border: 1px dashed #d8cce5; border-radius: 13px; background: #faf7fd; color: #826e9c; }
+	.mentor-experience-locked > svg { width: 25px; height: 25px; }
+	.mentor-experience-locked > div { display: flex; flex-direction: column; gap: 4px; }
+	.mentor-experience-locked strong { color: #53455f; font-size: 13px; }
+	.mentor-experience-locked span { color: #867b8e; font-size: 11px; }
+	.mentor-experiences-section > header .MuiButton-contained.Mui-disabled { background: #eeeaf2; color: #91899a; box-shadow: none; cursor: not-allowed; opacity: 1; transform: none; }
+	.mentor-experiences-section > header .MuiButton-contained.Mui-disabled:hover { background: #eeeaf2; box-shadow: none; transform: none; }
+	.mentor-experience-card { background: linear-gradient(120deg, #fff, #fcfafd); transition: border-color 150ms ease, box-shadow 150ms ease; }
+	.mentor-experience-card:hover { border-color: #d8cae7; box-shadow: 0 7px 20px rgba(54,35,83,.045); }
+	.mentor-card-actions .mentor-remove-action { color: #776b80; }
+	.mentor-status-draft { background: #eee8f8; color: #67419f; }
+	.mentor-status-pending { background: #fff1d9; color: #9c651d; }
+	.mentor-status-verified { background: #e4f5eb; color: #287a56; }
+	.mentor-status-rejected { background: #f9e8e9; color: #a24e55; }
+	.mentor-status-suspended { background: #ece9ed; color: #675e6c; }
+
+	.mentor-section-stack { gap: 0; overflow: hidden; border: 1px solid #e8e2ed; border-radius: 15px; background: #fff; box-shadow: 0 7px 22px rgba(54,35,83,.04); }
+	.mentor-profile-status { min-height: 46px; padding: 10px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #eee9f3; background: #f6f2fb; color: #675879; font-size: 13px; line-height: 1.4; }
+	.mentor-profile-status strong { flex: 0 0 auto; color: #5f3a97; }
+	.mentor-profile-status.status-success { background: #eef8f2; color: #4e6f5e; }.mentor-profile-status.status-success strong { color: #287a56; }
+	.mentor-profile-status.status-error { background: #fdf1f2; color: #815b60; }.mentor-profile-status.status-error strong { color: #a24e55; }
+
+	.mentor-editor-card { min-width: 0; padding: 19px 20px; gap: 14px; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+	.mentor-section-stack > .mentor-editor-card + .mentor-editor-card { border-top: 1px solid #eee9f3; }
+	.mentor-accordion { padding: 0; gap: 0; }
+	.mentor-accordion-trigger { width: 100%; min-height: 60px; padding: 10px 20px; display: grid; grid-template-columns: 28px minmax(0, 1fr) 20px; align-items: center; gap: 11px; border: 0; background: transparent; color: inherit; font-family: inherit; text-align: left; cursor: pointer; transition: background-color 180ms ease; }
+	.mentor-accordion-trigger:hover { background: #fbf9fd; }
+	.mentor-accordion-trigger:focus-visible { outline: 2px solid rgba(104,64,173,.35); outline-offset: -2px; }
+	.mentor-accordion-number { width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: #eee8fb; color: #6841b4; font-size: 10px; font-weight: 800; }
+	.mentor-accordion-copy { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+	.mentor-accordion-copy strong { color: #352b3e; font-size: 18px; font-weight: 750; line-height: 1.25; }
+	.mentor-accordion-copy small { color: #7b7184; font-size: 12px; line-height: 1.4; }
+	.mentor-accordion-chevron { color: #7b6795; transition: color 180ms ease, transform 180ms ease; }
+	.mentor-accordion-trigger:hover .mentor-accordion-chevron { color: #6840ad; transform: translateY(1px); }
+	.mentor-accordion.is-open .mentor-accordion-chevron { transform: rotate(180deg); }
+	.mentor-accordion.is-open .mentor-accordion-trigger:hover .mentor-accordion-chevron { transform: rotate(180deg) translateY(1px); }
+	.mentor-accordion-panel { padding: 16px 20px 20px; border-top: 1px solid #f0ebf3; }
+	.mentor-expertise-panel { display: flex; flex-direction: column; gap: 13px; }
+	.mentor-profile-actions .MuiButton-contained { width: min(100%, 164px); min-height: 42px; padding: 0 20px; color: #fff; font-size: 12px; font-weight: 750; box-shadow: 0 5px 12px rgba(74,42,124,.18); transition: background-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+	.mentor-profile-actions .MuiButton-contained:hover { background: #6038a4; box-shadow: 0 8px 17px rgba(74,42,124,.24); transform: translateY(-1px); }
+	.mentor-profile-actions .MuiButton-contained:active { box-shadow: 0 4px 10px rgba(74,42,124,.18); transform: translateY(0); }
+	.mentor-profile-actions .MuiButton-contained.Mui-disabled { background: #e8e3ec; color: #92899b; box-shadow: none; transform: none; }
+	.mentor-editor-card > header { min-width: 0; gap: 16px; }.mentor-editor-card > header > div { min-width: 0; gap: 10px; }
+	.mentor-editor-card > header > div > span { width: 26px; height: 26px; flex-basis: 26px; border-radius: 8px; font-size: 10px; }
+	.mentor-editor-card h3 { font-size: 18px; }.mentor-editor-card header p { margin-top: 3px; line-height: 1.45; }
+	.mentor-form-grid { min-width: 0; gap: 13px; }
+	.mentor-form-grid > *, .MuiTextField-root, .MuiFormControl-root, .MuiAutocomplete-root, .MuiInputBase-root, .MuiAutocomplete-inputRoot { min-width: 0; max-width: 100%; }
+	.mentor-full-field { width: 100%; }
+
+	.MuiOutlinedInput-root:not(.MuiInputBase-multiline) { min-height: 46px; border-radius: 10px; font-size: 13px; }
+	.MuiOutlinedInput-root:not(.MuiInputBase-multiline) .MuiOutlinedInput-input { padding-top: 12px; padding-bottom: 12px; }
+	.MuiOutlinedInput-notchedOutline { border-color: #ddd6e3; }.MuiOutlinedInput-root:hover .MuiOutlinedInput-notchedOutline { border-color: #cbbdda; }.MuiOutlinedInput-root.Mui-focused .MuiOutlinedInput-notchedOutline { border-width: 1px; border-color: #8965bc; }
+	.MuiInputLabel-root { font-size: 13px; }.MuiFormHelperText-root { margin: 5px 2px 0; color: #8a808f; font-size: 11px; }
+
+	.mentor-biography-field, .mentor-biography-field .MuiInputBase-root { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; }
+	.mentor-biography-field .MuiOutlinedInput-root { min-height: 116px; padding: 14px; align-items: flex-start; border-radius: 10px; }
+	.mentor-biography-field textarea { width: 100% !important; max-width: 100%; min-width: 0; box-sizing: border-box; overflow-x: hidden; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; line-height: 1.55; resize: none; }
+
+	.mentor-availability { min-width: 0; min-height: 46px; margin: 0; padding: 6px 8px 6px 13px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid #e5ddec; border-radius: 10px; background: #faf8fc; }
+	.mentor-availability > div:first-child { min-width: 0; display: flex; flex-direction: column; gap: 1px; }.mentor-availability strong { color: #4a4053; font-size: 13px; font-weight: 700; }.mentor-availability span { color: #8a808f; font-size: 10px; line-height: 1.3; }
+	.mentor-availability .MuiSwitch-root { flex: 0 0 auto; }.mentor-availability .MuiSwitch-switchBase.Mui-checked { color: #6840ad; }.mentor-availability .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track { background-color: #8a66bd; }
+
+	.MuiAutocomplete-root { width: 100%; }.MuiAutocomplete-inputRoot { min-height: 46px; height: auto; padding: 5px 8px !important; display: flex; flex-wrap: wrap; gap: 6px; overflow: hidden; }
+	.MuiAutocomplete-input { min-width: 72px !important; max-width: 100%; }.MuiAutocomplete-tag { max-width: 100%; height: 27px; margin: 0 !important; border: 1px solid #ddd0ee; border-radius: 999px; background: #f1ebfa; color: #5f3c92; font-size: 12px; }
+	.MuiAutocomplete-tag .MuiChip-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.MuiAutocomplete-tag .MuiChip-deleteIcon { width: 16px; color: #8161ad; }
+
+	.mentor-experiences-section { overflow: hidden; border: 1px solid #e8e2ed; border-radius: 15px; background: #fff; box-shadow: 0 7px 22px rgba(54,35,83,.04); }
+	.mentor-experience-locked { min-height: 78px; padding: 14px 16px; border-radius: 11px; background: #faf8fc; }.mentor-experience-locked > svg { width: 22px; height: 22px; flex: 0 0 22px; }
+	.mentor-onboarding-empty { min-height: 280px; padding: 28px 20px; border-radius: 15px; background: #fff; }
+}
+
+@media (max-width: 640px) {
+	#my-page .unified-profile-workspace .mentor-onboarding-benefits { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 760px) {
+	#my-page .unified-profile-workspace {
+		.mentor-editor-card { padding: 16px 14px; }
+		.mentor-accordion { padding: 0; }
+		.mentor-accordion-trigger { min-height: 58px; padding: 9px 14px; }
+		.mentor-accordion-panel { padding: 14px; }
+		.mentor-form-grid { gap: 12px; }
+		.mentor-profile-status { align-items: flex-start; flex-direction: column; gap: 2px; }
+	}
+}

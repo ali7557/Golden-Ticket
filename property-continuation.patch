@@ -1,0 +1,57 @@
+*** Begin Patch
+*** Update File: C:\workspaces\golden ticket-next\pages\property\index.tsx
+@@
+-import React, { ChangeEvent, MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
++import React, { ChangeEvent, MouseEvent, useEffect, useMemo, useState } from 'react';
+@@
+-import KeyboardArrowLeftRoundedIcon from '@mui/icons-material/KeyboardArrowLeftRounded';
+-import KeyboardArrowRightRoundedIcon from '@mui/icons-material/KeyboardArrowRightRounded';
+-import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
+@@
+-import Link from 'next/link';
+@@
+-const showDestinationRail = false;
+-
+@@
+-	const [canScrollDestinationsLeft, setCanScrollDestinationsLeft] = useState(false);
+-	const [canScrollDestinationsRight, setCanScrollDestinationsRight] = useState(true);
+-	const destinationRowRef = useRef<HTMLDivElement | null>(null);
+@@
+-	useEffect(() => {
+-		const row = destinationRowRef.current;
+-		if (!row) return;
+-		row.scrollTo({ left: 0, behavior: 'auto' });
+-		const syncNavigation = () => {
+-			setCanScrollDestinationsLeft(row.scrollLeft > 2);
+-			setCanScrollDestinationsRight(row.scrollLeft < row.scrollWidth - row.clientWidth - 2);
+-		};
+-		syncNavigation();
+-		row.addEventListener('scroll', syncNavigation, { passive: true });
+-		window.addEventListener('resize', syncNavigation);
+-		return () => { row.removeEventListener('scroll', syncNavigation); window.removeEventListener('resize', syncNavigation); };
+-	}, []);
+@@
+-	const handleExploreCountry = async (code: string) => {
+-		const active = searchFilter.search.hostCountries?.[0] === code;
+-		const search = { ...searchFilter.search };
+-		if (active) delete search.hostCountries; else search.hostCountries = [code];
+-		await pushFilter({ ...searchFilter, page: 1, search });
+-	};
+-	const scrollDestinationRail = (direction: -1 | 1) => {
+-		const row = destinationRowRef.current;
+-		if (!row) return;
+-		const card = row.querySelector<HTMLElement>('.destination-card');
+-		const styles = window.getComputedStyle(row);
+-		const gap = Number.parseFloat(styles.columnGap || styles.gap) || 0;
+-		const cardStep = (card?.getBoundingClientRect().width || row.clientWidth) + gap;
+-		const cardsPerStep = window.matchMedia('(max-width: 600px)').matches ? 1 : window.matchMedia('(max-width: 1024px)').matches ? 1.5 : 2;
+-		const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+-		row.scrollBy({ left: direction * cardStep * cardsPerStep, behavior: reducedMotion ? 'auto' : 'smooth' });
+-	};
+-
+@@
+-			{showDestinationRail && <section className="top-destinations" aria-labelledby="top-destinations-title">
+-				<div className="section-heading"><div><span>Global opportunities</span><h2 id="top-destinations-title">Explore opportunities by country</h2><p>Discover scholarships by destination.</p></div><button type="button" onClick={() => scrollDestinationRail(1)}>View all countries <ArrowForwardRoundedIcon /></button></div>
+-				<div className={`destination-row-wrap ${canScrollDestinationsLeft ? 'has-left-overflow' : ''} ${canScrollDestinationsRight ? 'has-right-overflow' : ''}`}><button className="destination-row-nav destination-row-prev" type="button" aria-label="Previous countries" disabled={!canScrollDestinationsLeft} onClick={() => scrollDestinationRail(-1)}><KeyboardArrowLeftRoundedIcon /></button><div className="destination-row" ref={destinationRowRef}>{destinations.map((item) => <button type="button" className={`destination-card ${searchFilter.search.hostCountries?.[0] === item.code ? 'is-selected' : ''}`} key={item.code} onClick={() => handleExploreCountry(item.code)} aria-pressed={searchFilter.search.hostCountries?.[0] === item.code}><img src={item.image} alt="" loading="lazy" style={{ '--destination-image-position': item.imagePosition } as React.CSSProperties} /><span className="destination-overlay"><span className="country-flag-badge" aria-hidden="true"><i className={`fi fi-${item.code.toLowerCase()}`} /></span><span className="destination-card-copy"><strong>{item.country}</strong><small>Explore opportunities <span aria-hidden="true">&rarr;</span></small></span></span></button>)}</div><button className="destination-row-nav destination-row-next" type="button" aria-label="Next countries" disabled={!canScrollDestinationsRight} onClick={() => scrollDestinationRail(1)}><KeyboardArrowRightRoundedIcon /></button></div>
+-			</section>}
+*** End Patch

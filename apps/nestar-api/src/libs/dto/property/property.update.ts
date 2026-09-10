@@ -2,7 +2,7 @@ import { Field, InputType } from '@nestjs/graphql';
 import { Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsDate, IsEmail, IsNotEmpty, IsNumber, IsOptional, IsUrl, Length, Matches, MaxLength, Min } from 'class-validator';
 import type { ObjectId } from 'mongoose';
-import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipStatus, ScholarshipSubmissionAction, ScholarshipType } from '../../enums/property.enum';
+import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipProgram, ScholarshipStatus, ScholarshipSubmissionAction, ScholarshipType } from '../../enums/property.enum';
 
 const imagePath = /^uploads\/property\/[A-Za-z0-9-]+\.(png|jpe?g)$/i;
 
@@ -14,6 +14,7 @@ export class PropertyUpdate {
 	@IsOptional() @Matches(/^[A-Z]{2}$/) @Field(() => String, { nullable: true }) hostCountry?: string;
 	@IsOptional() @ArrayMinSize(1) @ArrayMaxSize(8) @Field(() => [DegreeLevel], { nullable: true }) degreeLevels?: DegreeLevel[];
 	@IsOptional() @Field(() => ScholarshipType, { nullable: true }) scholarshipType?: ScholarshipType;
+	@IsOptional() @Field(() => ScholarshipProgram, { nullable: true }) scholarshipProgram?: ScholarshipProgram;
 	@IsOptional() @Field(() => FundingCoverage, { nullable: true }) fundingCoverage?: FundingCoverage;
 	@IsOptional() @ArrayMinSize(1) @ArrayMaxSize(20) @Field(() => [String], { nullable: true }) fieldOfStudy?: string[];
 	@IsOptional() @Length(2, 500) @Field(() => String, { nullable: true }) languageRequirement?: string;
@@ -21,6 +22,8 @@ export class PropertyUpdate {
 	@IsOptional() @Type(() => Date) @IsDate() @Field(() => Date, { nullable: true }) applicationDeadline?: Date;
 	@IsOptional() @IsUrl({ protocols: ['http', 'https'], require_protocol: true }) @Field(() => String, { nullable: true }) officialApplicationUrl?: string;
 	@IsOptional() @Length(20, 10000) @Field(() => String, { nullable: true }) description?: string;
+	@IsOptional() @Matches(imagePath) @Field(() => String, { nullable: true }) scholarshipLogo?: string;
+	@IsOptional() @Matches(imagePath) @Field(() => String, { nullable: true }) scholarshipCoverImage?: string;
 	@IsOptional() @ArrayMinSize(1) @ArrayMaxSize(5) @Matches(imagePath, { each: true }) @Field(() => [String], { nullable: true }) scholarshipImages?: string[];
 	@IsOptional() @Field(() => ScholarshipSubmissionAction, { nullable: true }) submissionAction?: ScholarshipSubmissionAction;
 	@IsOptional() @MaxLength(300) @Field(() => String, { nullable: true }) shortDescription?: string;

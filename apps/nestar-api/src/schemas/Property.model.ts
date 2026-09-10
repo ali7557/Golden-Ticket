@@ -1,5 +1,5 @@
 import { Schema } from 'mongoose';
-import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipStatus, ScholarshipType } from '../libs/enums/property.enum';
+import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipProgram, ScholarshipStatus, ScholarshipType } from '../libs/enums/property.enum';
 
 const PropertySchema = new Schema(
 	{
@@ -9,6 +9,7 @@ const PropertySchema = new Schema(
 		hostCountry: { type: String, uppercase: true, trim: true },
 		degreeLevels: [{ type: String, enum: DegreeLevel }],
 		scholarshipType: { type: String, enum: ScholarshipType },
+		scholarshipProgram: { type: String, enum: ScholarshipProgram },
 		fundingCoverage: { type: String, enum: FundingCoverage },
 		fieldOfStudy: [{ type: String, trim: true }],
 		languageRequirement: { type: String, trim: true },
@@ -16,6 +17,8 @@ const PropertySchema = new Schema(
 		applicationDeadline: { type: Date },
 		officialApplicationUrl: { type: String, trim: true },
 		description: { type: String, trim: true },
+		scholarshipLogo: { type: String, trim: true },
+		scholarshipCoverImage: { type: String, trim: true },
 		scholarshipImages: [{ type: String }],
 		publicationStatus: { type: String, enum: ScholarshipStatus, default: ScholarshipStatus.DRAFT, index: true },
 		shortDescription: { type: String, trim: true },
@@ -63,6 +66,7 @@ PropertySchema.index({ publicationStatus: 1, applicationDeadline: 1 });
 PropertySchema.index({ memberId: 1, publicationStatus: 1, updatedAt: -1 });
 PropertySchema.index({ hostCountry: 1, degreeLevels: 1, scholarshipType: 1, fundingCoverage: 1 });
 PropertySchema.index({ providerName: 1, publicationStatus: 1 });
+PropertySchema.index({ scholarshipProgram: 1, publicationStatus: 1 });
 PropertySchema.index({ featured: 1, publicationStatus: 1, propertyRank: -1 });
 PropertySchema.index({ scholarshipTitle: 'text', providerName: 'text', description: 'text', fieldOfStudy: 'text' });
 

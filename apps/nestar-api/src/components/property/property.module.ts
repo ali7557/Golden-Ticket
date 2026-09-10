@@ -7,6 +7,7 @@ import PropertySchema from '../../schemas/Property.model';
 import { ViewModule } from '../view/view.module';
 import { MemberModule } from '../member/member.module';
 import { LikeModule } from '../like/like.module';
+import { ProviderProfileModule } from '../provider-profile/provider-profile.module';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { LikeModule } from '../like/like.module';
       ViewModule,
       MemberModule,
       LikeModule,
+      ProviderProfileModule,
     ],
   providers: [PropertyResolver, PropertyService],
   exports: [PropertyService],

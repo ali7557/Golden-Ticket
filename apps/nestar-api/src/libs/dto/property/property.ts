@@ -1,6 +1,6 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
 import type { ObjectId } from 'mongoose';
-import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipStatus, ScholarshipType } from '../../enums/property.enum';
+import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipProgram, ScholarshipStatus, ScholarshipType } from '../../enums/property.enum';
 import { Member, TotalCounter } from '../member/member';
 import { MeLiked } from '../like/like';
 
@@ -14,6 +14,7 @@ export class Property {
 	@Field(() => String, { nullable: true }) hostCountry?: string;
 	@Field(() => [DegreeLevel], { nullable: true }) degreeLevels?: DegreeLevel[];
 	@Field(() => ScholarshipType, { nullable: true }) scholarshipType?: ScholarshipType;
+	@Field(() => ScholarshipProgram, { nullable: true }) scholarshipProgram?: ScholarshipProgram;
 	@Field(() => FundingCoverage, { nullable: true }) fundingCoverage?: FundingCoverage;
 	@Field(() => [String], { nullable: true }) fieldOfStudy?: string[];
 	@Field(() => String, { nullable: true }) languageRequirement?: string;
@@ -21,6 +22,8 @@ export class Property {
 	@Field(() => Date, { nullable: true }) applicationDeadline?: Date;
 	@Field(() => String, { nullable: true }) officialApplicationUrl?: string;
 	@Field(() => String, { nullable: true }) description?: string;
+	@Field(() => String, { nullable: true }) scholarshipLogo?: string;
+	@Field(() => String, { nullable: true }) scholarshipCoverImage?: string;
 	@Field(() => [String], { nullable: true }) scholarshipImages?: string[];
 	@Field(() => ScholarshipStatus, { nullable: true }) publicationStatus?: ScholarshipStatus;
 	@Field(() => String, { nullable: true }) shortDescription?: string;

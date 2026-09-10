@@ -58,6 +58,11 @@ export class ProviderProfileService {
 		return result;
 	}
 
+	public async assertVerifiedProvider(memberId: ObjectId): Promise<void> {
+		const provider = await this.providerProfileModel.findOne({ memberId, verificationStatus: ProviderVerificationStatus.VERIFIED }).select('_id').lean().exec();
+		if (!provider) throw new ForbiddenException('A verified provider organization is required to publish scholarships.');
+	}
+
 	public async updateMyProviderApplication(memberId: ObjectId, input: ProviderApplicationUpdate): Promise<ProviderProfile> {
 		await this.assertApplicant(memberId);
 		const result = await this.providerProfileModel.findOneAndUpdate(

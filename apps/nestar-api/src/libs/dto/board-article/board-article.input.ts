@@ -4,6 +4,7 @@ import type { ObjectId } from 'mongoose';
 import { BoardArticleCategory, BoardArticleStatus, BoardArticleStoryTopic } from '../../enums/board-article.enum';
 import { Direction } from '../../enums/common.enum';
 import { availableBoardArticleSorts } from '../../config';
+import { ScholarshipProgram } from '../../enums/property.enum';
 
 @InputType()
 export class BoardArticleInput {
@@ -53,6 +54,10 @@ class BAISearch {
 	@IsOptional()
 	@Field(() => String, { nullable: true })
 	relatedScholarshipId?: ObjectId;
+
+	@IsOptional()
+	@Field(() => ScholarshipProgram, { nullable: true })
+	scholarshipProgram?: ScholarshipProgram;
 
 	@IsOptional()
 	@Field(() => String, { nullable: true })

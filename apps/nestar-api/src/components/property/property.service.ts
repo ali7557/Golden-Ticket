@@ -15,6 +15,7 @@ import { LikeService } from '../like/like.service';
 import { ViewGroup } from '../../libs/enums/view.enum';
 import { LikeGroup } from '../../libs/enums/like.enum';
 import { LikeInput } from '../../libs/dto/like/like.input';
+import { ProviderProfileService } from '../provider-profile/provider-profile.service';
 
 const PUBLIC_STATUSES = [ScholarshipStatus.PUBLISHED, ScholarshipStatus.CLOSED];
 const isPublicStatus = (status?: ScholarshipStatus): boolean => status === ScholarshipStatus.PUBLISHED || status === ScholarshipStatus.CLOSED;
@@ -30,6 +31,7 @@ export class PropertyService {
 		private memberService: MemberService,
 		private viewService: ViewService,
 		private likeService: LikeService,
+		private providerProfileService: ProviderProfileService,
 	) {}
 
 	private async assertActiveAgent(memberId: ObjectId): Promise<void> {
@@ -52,8 +54,9 @@ export class PropertyService {
 		this.validateDates(input.applicationDeadline, input.applicationOpenDate);
 		const { submissionAction = ScholarshipSubmissionAction.SAVE_DRAFT, ...data } = input;
 		for (const field of LEGACY_UPDATE_FIELDS) delete (data as T)[field];
-		(data as T).publicationStatus = submissionAction === ScholarshipSubmissionAction.SUBMIT_FOR_REVIEW
-			? ScholarshipStatus.PENDING_REVIEW : ScholarshipStatus.DRAFT;
+		const publish = submissionAction === ScholarshipSubmissionAction.PUBLISH || submissionAction === ScholarshipSubmissionAction.SUBMIT_FOR_REVIEW;
+		if (publish) await this.providerProfileService.assertVerifiedProvider(input.memberId!);
+		(data as T).publicationStatus = publish ? ScholarshipStatus.PUBLISHED : ScholarshipStatus.DRAFT;
 		try {
 			const result = await this.propertyModel.create(data);
 			await this.memberService.memberStatsEditor({ _id: result.memberId, targetKey: 'memberProperties', modifier: 1 });
@@ -79,33 +82,35 @@ export class PropertyService {
 			if (recorded) { await this.propertyStatsEditor({ _id: propertyId, targetKey: 'propertyViews', modifier: 1 }); target.propertyViews++; }
 			target.meLiked = await this.likeService.checkLikeExistence({ memberId, likeRefId: propertyId, likeGroup: LikeGroup.PROPERTY });
 		}
-		target.memberData = await this.memberService.getMember(null as any, target.memberId);
+		target.memberData = await this.memberService.getMember(null as any, target.memberId).catch((error) => {
+			if (error instanceof InternalServerErrorException && error.message === Message.NO_DATA_FOUND) return undefined;
+			throw error;
+		});
 		return target;
 	}
 
 	public async updateProperty(memberId: ObjectId, input: PropertyUpdate): Promise<Property> {
 		await this.assertActiveAgent(memberId);
-		if (Object.keys(input).some((key) => LEGACY_UPDATE_FIELDS.has(key))) throw new BadRequestException('Legacy real-estate fields cannot be edited.');
 		const current: any = await this.propertyModel.findOne({ _id: input._id, memberId }).lean().exec();
 		if (!current) throw new InternalServerErrorException(Message.UPDATE_FAILED);
 		if (current.publicationStatus === ScholarshipStatus.PENDING_REVIEW) throw new BadRequestException('Scholarships pending review cannot be edited.');
 		if (current.publicationStatus === ScholarshipStatus.CLOSED) throw new BadRequestException('Closed scholarships can only be reopened by an administrator.');
-		this.validateDates(input.applicationDeadline, input.applicationOpenDate);
-
 		const { submissionAction, ...changes } = input as T;
 		delete changes._id;
+		for (const field of LEGACY_UPDATE_FIELDS) delete changes[field];
+		this.validateDates(changes.applicationDeadline, changes.applicationOpenDate);
 		let next: ScholarshipStatus = current.publicationStatus;
 		if (submissionAction === ScholarshipSubmissionAction.ARCHIVE) {
 			if (![ScholarshipStatus.DRAFT, ScholarshipStatus.REJECTED, ScholarshipStatus.PUBLISHED].includes(current.publicationStatus)) throw new BadRequestException('This scholarship cannot be archived.');
 			next = ScholarshipStatus.ARCHIVED;
-		} else if (current.publicationStatus === ScholarshipStatus.PUBLISHED && Object.keys(changes).length) {
-			next = ScholarshipStatus.PENDING_REVIEW;
-		} else if (submissionAction === ScholarshipSubmissionAction.SUBMIT_FOR_REVIEW) {
-			if (![ScholarshipStatus.DRAFT, ScholarshipStatus.REJECTED, ScholarshipStatus.ARCHIVED].includes(current.publicationStatus)) throw new BadRequestException('This scholarship cannot be submitted for review.');
-			next = ScholarshipStatus.PENDING_REVIEW;
-		} else if (current.publicationStatus === ScholarshipStatus.REJECTED || current.publicationStatus === ScholarshipStatus.ARCHIVED) {
+		} else if (submissionAction === ScholarshipSubmissionAction.PUBLISH || submissionAction === ScholarshipSubmissionAction.SUBMIT_FOR_REVIEW) {
+			if (![ScholarshipStatus.DRAFT, ScholarshipStatus.REJECTED, ScholarshipStatus.ARCHIVED, ScholarshipStatus.PUBLISHED].includes(current.publicationStatus)) throw new BadRequestException('This scholarship cannot be published.');
+			this.validateDates(changes.applicationDeadline ?? current.applicationDeadline, changes.applicationOpenDate ?? current.applicationOpenDate);
+			next = ScholarshipStatus.PUBLISHED;
+		} else if (current.publicationStatus === ScholarshipStatus.REJECTED) {
 			next = ScholarshipStatus.DRAFT;
 		}
+		if (next === ScholarshipStatus.PUBLISHED) await this.providerProfileService.assertVerifiedProvider(memberId);
 		changes.publicationStatus = next;
 		if (next !== ScholarshipStatus.REJECTED) changes.adminReviewNote = null;
 		const result = await this.propertyModel.findOneAndUpdate({ _id: input._id, memberId, publicationStatus: current.publicationStatus }, { $set: changes }, { new: true, runValidators: true }).exec();
@@ -125,6 +130,7 @@ export class PropertyService {
 		if (s.hostCountries?.length) match.hostCountry = { $in: s.hostCountries };
 		if (s.degreeLevels?.length) match.degreeLevels = { $in: s.degreeLevels };
 		if (s.scholarshipTypes?.length) match.scholarshipType = { $in: s.scholarshipTypes };
+		if (s.scholarshipPrograms?.length) match.scholarshipProgram = { $in: s.scholarshipPrograms };
 		if (s.fundingCoverages?.length) match.fundingCoverage = { $in: s.fundingCoverages };
 		if (s.fieldsOfStudy?.length) match.fieldOfStudy = { $in: s.fieldsOfStudy };
 		if (s.languageRequirement) match.languageRequirement = { $regex: s.languageRequirement, $options: 'i' };
@@ -182,7 +188,7 @@ export class PropertyService {
 			PENDING_REVIEW: [ScholarshipStatus.PUBLISHED, ScholarshipStatus.REJECTED, ScholarshipStatus.ARCHIVED],
 			PUBLISHED: [ScholarshipStatus.ARCHIVED, ScholarshipStatus.CLOSED],
 			REJECTED: [ScholarshipStatus.DRAFT, ScholarshipStatus.ARCHIVED],
-			ARCHIVED: [ScholarshipStatus.DRAFT, ScholarshipStatus.PENDING_REVIEW],
+			ARCHIVED: [ScholarshipStatus.DRAFT, ScholarshipStatus.PENDING_REVIEW, ScholarshipStatus.PUBLISHED],
 			CLOSED: [ScholarshipStatus.PUBLISHED, ScholarshipStatus.ARCHIVED],
 		};
 		if (!allowed[from]?.includes(to)) throw new BadRequestException(`Invalid scholarship status transition: ${from} to ${to}.`);

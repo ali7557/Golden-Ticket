@@ -110,18 +110,28 @@ export class BoardArticleService {
     }
 
     public async getBoardArticles(memberId: ObjectId, input: BoardArticlesInquiry): Promise<BoardArticles> {
-        const { articleCategory, storyTopic, relatedScholarshipId, text } = input.search;
+        const { articleCategory, storyTopic, relatedScholarshipId, scholarshipProgram, text } = input.search;
         const match: T = { articleStatus: BoardArticleStatus.ACTIVE };
         const sort: T = { [input?.sort ?? "createdAt"]: input?.direction ?? Direction.DESC };
 
         if(articleCategory) match.articleCategory = articleCategory;
         if(storyTopic) match.storyTopic = storyTopic;
+        let relatedScholarshipObjectId: ObjectId | undefined;
         if(relatedScholarshipId) {
             try {
-                match.relatedScholarshipId = shapeIntoMongoObjectId(relatedScholarshipId);
+                relatedScholarshipObjectId = shapeIntoMongoObjectId(relatedScholarshipId);
+                match.relatedScholarshipId = relatedScholarshipObjectId;
             } catch {
                 throw new BadRequestException('Invalid scholarship reference.');
             }
+        }
+        if (scholarshipProgram) {
+            let scholarshipIds = await this.propertyModel.distinct('_id', { scholarshipProgram }).exec();
+            if (relatedScholarshipObjectId) {
+                scholarshipIds = scholarshipIds.filter((id) => String(id) === String(relatedScholarshipObjectId));
+            }
+            if (!scholarshipIds.length) return { list: [], metaCounter: [] };
+            match.relatedScholarshipId = { $in: scholarshipIds };
         }
         if(text) match.articleTitle = { $regex: new RegExp(text, "i") };
         if(input.search?.memberId) {

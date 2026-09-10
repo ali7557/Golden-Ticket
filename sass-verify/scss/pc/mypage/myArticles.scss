@@ -1,0 +1,91 @@
+#pc-wrap {
+	#my-articles-page {
+		width: 100%;
+		height: auto;
+		.main-title-box {
+			width: auto;
+			height: auto;
+			flex-direction: row;
+			justify-content: space-between;
+			.right-box {
+				width: 100%;
+				.main-title {
+					color: #2b2235;
+					font-family: $font;
+					font-size: 26px;
+					font-style: normal;
+					font-weight: 750;
+					line-height: normal;
+					letter-spacing: -.02em;
+					text-transform: capitalize;
+				}
+				.sub-title {
+					color: #7b7184;
+					font-family: $font;
+					font-size: 14px;
+					font-style: normal;
+					font-weight: 400;
+					line-height: 26px;
+				}
+			}
+		}
+		.article-list-box {
+			width: 100%;
+			height: auto;
+			display: grid;
+			grid-template-columns: repeat(2,minmax(0,1fr));
+			gap: 15px;
+			margin: 0 0 24px;
+		}
+		.pagination-conf {
+			width: 100%;
+			height: auto;
+			justify-content: center;
+			align-items: center;
+			gap: 8px;
+			margin-top: 8px;
+			.total {
+				p {
+					color: #2b2235;
+					font-size: 14px;
+					text-align: center;
+					font-family: $font;
+					font-style: normal;
+					font-weight: 400;
+					line-height: 26px;
+				}
+			}
+		}
+		.my-article-card { width: 100%; min-width: 0; min-height: 154px; padding: 11px; display: grid; grid-template-columns: 160px minmax(0,1fr); gap: 13px; border: 1px solid #e8e2ed; border-radius: 16px; background: #fff; box-shadow: 0 4px 14px rgba(54,35,83,.035); }
+		.my-article-thumbnail { width: 160px; aspect-ratio: 16/9; align-self: center; display: grid; place-items: center; overflow: hidden; border-radius: 11px; background: #f3eff6; color: #91869a; font: 600 12px/1.4 $font; }
+		.my-article-thumbnail img { width: 100%; height: 100%; display: block; object-fit: cover; }
+		.my-article-content { min-width: 0; display: flex; flex-direction: column; gap: 5px; padding: 1px 2px; }
+		.my-article-heading, .my-article-footer, .my-article-meta { display: flex; align-items: center; }
+		.my-article-heading { justify-content: space-between; gap: 12px; }
+		.my-article-topic { color: #6840ad; font: 750 12px/1.4 $font; }
+		.my-article-status { padding: 3px 8px; border-radius: 999px; background: #f1edf5; color: #695f72; font: 700 10px/1.3 $font; letter-spacing: .04em; }
+		.my-article-status.status-active { background: #edf7f0; color: #39734b; }
+		.my-article-title { margin: 0; overflow: hidden; color: #2b2235; font: 750 17px/1.25 $font; text-overflow: ellipsis; white-space: nowrap; }
+		.my-article-excerpt { display: -webkit-box; overflow: hidden; color: #746a7d; font: 400 12px/1.45 $font; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+		.my-article-footer { justify-content: space-between; gap: 12px; margin-top: auto; }
+		.my-article-meta { min-width: 0; flex-wrap: wrap; gap: 10px; color: #81778a; font: 400 12px/1.4 $font; }
+		.my-article-meta span { display: inline-flex; align-items: center; gap: 3px; }
+		.my-article-meta svg { width: 14px; height: 14px; }
+		.my-article-actions { display: flex; align-items: center; gap: 7px; }
+		.my-article-footer .MuiButton-root { min-width: auto; padding: 4px 7px; color: #6840ad; font-weight: 700; white-space: nowrap; }
+		.my-article-footer .delete-action.MuiButton-root { color: #a54a58; }
+		.my-article-footer .delete-action.MuiButton-root:hover { background: #fbf1f3; }
+	}
+}
+
+#pc-wrap #my-page #my-articles-page .no-data { width: 100%; min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 1px solid #e8e1ee; border-radius: 18px; background: #faf8fc; }
+.delete-story-dialog.MuiPaper-root { width: min(430px,calc(100% - 32px)); border-radius: 16px; }
+.delete-story-dialog .MuiDialogTitle-root { padding: 24px 24px 8px; color: #2b2235; font: 750 20px/1.3 $font; }
+.delete-story-dialog .MuiDialogContent-root { padding: 8px 24px 16px; }
+.delete-story-dialog .MuiDialogContentText-root { color: #746a7d; font: 400 14px/1.55 $font; }
+.delete-story-dialog .MuiDialogActions-root { gap: 8px; padding: 8px 24px 22px; }
+.delete-story-dialog .MuiButton-root { border-radius: 9px; font-weight: 700; text-transform: none; }
+.delete-story-dialog .confirm-delete-action.MuiButton-root { background: #a54a58; color: #fff; }
+.delete-story-dialog .confirm-delete-action.MuiButton-root:hover { background: #8f3e4b; }
+@media (max-width: 1000px) { #pc-wrap #my-page #my-articles-page { .article-list-box { grid-template-columns: 1fr; } .my-article-card { grid-template-columns: 160px minmax(0,1fr); } } }
+@media (max-width: 700px) { #pc-wrap #my-page #my-articles-page { .main-title-box .right-box .main-title { font-size: 24px; } .article-list-box { gap: 14px; } .my-article-card { grid-template-columns: 1fr; gap: 12px; } .my-article-thumbnail { width: 100%; } .my-article-content { padding: 0 2px 2px; } .my-article-footer { align-items: flex-end; } .no-data { min-height: 200px; } } }

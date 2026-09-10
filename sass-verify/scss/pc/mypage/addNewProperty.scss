@@ -1,0 +1,65 @@
+#pc-wrap #my-page #add-property-page {
+	width: 100%; min-width: 0; display: flex; flex-direction: column; gap: 18px;
+	.scholarship-form { width: 100%; gap: 18px; padding: 0; background: transparent; }
+	.form-section { padding: 22px; border: 1px solid #e8e1ee; border-radius: 18px; background: #fff; box-shadow: 0 8px 24px rgba(54,35,83,.045); }
+	.section-heading { margin-bottom: 18px; display: flex; align-items: flex-start; gap: 13px; }
+	.section-heading > span { width: 32px; height: 32px; display: inline-flex; flex: 0 0 32px; align-items: center; justify-content: center; border-radius: 10px; background: #eee8fb; color: #6840ad; font-size: 11px; font-weight: 800; }
+	.section-heading > div { min-width: 0; }
+	.section-title { margin: 0; color: #2e2537; font-size: 18px; font-weight: 750; line-height: 1.25; }
+	.section-heading p:not(.section-title) { margin: 4px 0 0; color: #82778b; font-size: 12px; line-height: 1.5; }
+	.field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+	.field-span-two { grid-column: 1 / -1; }
+	.scholarship-field { min-width: 0; gap: 8px; }
+	.scholarship-field > label { color: #3b3144; font-size: 12px; font-weight: 750; }
+	.scholarship-field > label span, .field-error { color: #bc3f55; }
+	.field-helper { margin: 0; color: #8b8192; font-size: 10px; line-height: 1.45; }
+	.field-error { margin: 1px 0 0; font-size: 11px; font-weight: 600; }
+	.scholarship-field input, .scholarship-field select, .scholarship-field textarea { width: 100%; border: 1px solid #ddd5e4; border-radius: 10px; background: #fff; color: #302738; font: 500 13px/1.4 $font; outline: none; transition: border-color 160ms ease, box-shadow 160ms ease; }
+	.scholarship-field > input, .scholarship-field > select { height: 46px; padding: 0 14px; }
+	.scholarship-field textarea { min-height: 180px; padding: 14px; resize: vertical; }
+	.scholarship-field input:focus, .scholarship-field select:focus, .scholarship-field textarea:focus { border-color: #835fc0; box-shadow: 0 0 0 3px rgba(104,64,173,.1); }
+	.scholarship-field[data-invalid='true'] > input, .scholarship-field[data-invalid='true'] > select, .scholarship-field[data-invalid='true'] textarea { border-color: #cf6577; }
+	.MuiAutocomplete-root { width: 100%; }
+	.MuiAutocomplete-root .MuiOutlinedInput-root { min-height: 46px; padding: 5px 10px; border-radius: 10px; background: #fff; font: 500 13px/1.4 $font; }
+	.MuiAutocomplete-root .MuiOutlinedInput-notchedOutline { border-color: #ddd5e4; }
+	.MuiAutocomplete-root .MuiChip-root { height: 27px; border-radius: 8px; background: #f0ebf8; color: #5c3b8c; font-size: 11px; }
+	.description-control { position: relative; }
+	.description-control textarea { padding-bottom: 34px; }
+	.description-control > span { position: absolute; right: 13px; bottom: 11px; color: #988e9e; font-size: 10px; }
+	.upload-zone { min-height: 174px; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 1.5px dashed #bba8d4; border-radius: 16px; background: #faf7fd; color: #766b80; text-align: center; cursor: pointer; transition: border-color 160ms ease, background 160ms ease, transform 160ms ease; }
+	.upload-zone:hover, .upload-zone:focus-visible, .upload-zone.is-dragging { border-color: #6840ad; background: #f2ecfa; outline: none; transform: translateY(-1px); }
+	.upload-zone > svg { width: 32px; height: 32px; color: #744db0; }
+	.upload-zone strong { color: #44364f; font-size: 14px; }
+	.upload-zone > span { font-size: 11px; }
+	.upload-zone .MuiLinearProgress-root { width: min(360px,90%); height: 5px; margin-top: 8px; border-radius: 999px; background: #e7def1; }
+	.upload-zone .MuiLinearProgress-bar { background: #6840ad; }
+	.image-previews { margin-top: 16px; display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 12px; }
+	.image-preview { position: relative; aspect-ratio: 4/3; overflow: hidden; border: 1px solid #e2dae9; border-radius: 14px; background: #f5f1f8; }
+	.image-preview img { width: 100%; height: 100%; object-fit: cover; }
+	.image-preview button { position: absolute; top: 7px; right: 7px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(42,31,50,.82); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; }
+	.submission-actions { position: sticky; z-index: 4; bottom: -28px; margin: 0 -2px -2px; padding: 17px 20px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border: 1px solid #e5ddea; border-radius: 18px; background: rgba(255,255,255,.96); box-shadow: 0 -8px 30px rgba(48,31,68,.08); backdrop-filter: blur(12px); }
+	.draft-note { min-width: 0; display: flex; align-items: center; gap: 10px; }
+	.draft-note > span { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: #8a63c3; box-shadow: 0 0 0 5px #eee8f8; }
+	.draft-note > div { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+	.draft-note strong { color: #45394d; font-size: 11px; }.draft-note small { color: #8a7f91; font-size: 9px; }
+	.action-buttons { display: flex; gap: 10px; }
+	.action-buttons button { min-height: 40px; padding-inline: 18px; border-radius: 9px; font-family: $font; font-size: 11px; font-weight: 750; text-transform: none; }
+	.action-buttons .MuiButton-contained { background: #6840ad; }.action-buttons .MuiButton-contained:hover { background: #563392; }
+}
+
+@media (max-width: 900px) {
+	#pc-wrap #my-page #add-property-page {
+		.field-grid { grid-template-columns: 1fr; }
+		.field-span-two { grid-column: auto; }
+		.image-previews { grid-template-columns: repeat(3,minmax(0,1fr)); }
+	}
+}
+
+@media (max-width: 700px) {
+	#pc-wrap #my-page #add-property-page {
+		.form-section { padding: 20px 16px; border-radius: 20px; }
+		.submission-actions { bottom: 0; flex-direction: column; align-items: stretch; }
+		.action-buttons { width: 100%; }.action-buttons button { flex: 1; }
+		.image-previews { grid-template-columns: repeat(2,minmax(0,1fr)); }
+	}
+}

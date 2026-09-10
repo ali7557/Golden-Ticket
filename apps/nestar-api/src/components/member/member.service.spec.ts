@@ -1,5 +1,6 @@
 import { MemberService } from './member.service';
 import { MemberStatus, MemberType } from '../../libs/enums/member.enum';
+import * as bcrypt from 'bcryptjs';
 
 describe('MemberService authorization hardening', () => {
 	const memberId = '507f1f77bcf86cd799439011' as any;
@@ -89,6 +90,23 @@ describe('MemberService authorization hardening', () => {
 			{ new: true },
 		);
 		expect(result.accessToken).toBe('access-token');
+		expect(authService.hashPassword).not.toHaveBeenCalled();
+	});
+
+	it('hashes a plaintext password before an authenticated member update', async () => {
+		const plaintext = 'newSecret1';
+		const hashedPassword = await bcrypt.hash(plaintext, 10);
+		authService.hashPassword.mockResolvedValueOnce(hashedPassword);
+		const updated = { _id: memberId, memberStatus: MemberStatus.ACTIVE };
+		memberModel.findOneAndUpdate.mockReturnValue({ exec: jest.fn().mockResolvedValue(updated) });
+
+		await service.updateMember(memberId, { _id: memberId, memberPassword: plaintext });
+
+		expect(authService.hashPassword).toHaveBeenCalledTimes(1);
+		expect(authService.hashPassword).toHaveBeenCalledWith(plaintext);
+		const persistedUpdate = memberModel.findOneAndUpdate.mock.calls[0][1];
+		expect(persistedUpdate.memberPassword).not.toBe(plaintext);
+		await expect(bcrypt.compare(plaintext, persistedUpdate.memberPassword)).resolves.toBe(true);
 	});
 
 	it('allows the admin service operation to change role and status', async () => {
@@ -100,5 +118,22 @@ describe('MemberService authorization hardening', () => {
 
 		expect(memberModel.findOneAndUpdate).toHaveBeenCalledWith({ _id: memberId }, adminUpdate, { new: true });
 		expect(result).toEqual(updated);
+		expect(authService.hashPassword).not.toHaveBeenCalled();
+	});
+
+	it('hashes a plaintext password before an admin member update', async () => {
+		const plaintext = 'adminSecret';
+		const hashedPassword = await bcrypt.hash(plaintext, 10);
+		authService.hashPassword.mockResolvedValueOnce(hashedPassword);
+		const updated = { _id: memberId, memberStatus: MemberStatus.ACTIVE };
+		memberModel.findOneAndUpdate.mockReturnValue({ exec: jest.fn().mockResolvedValue(updated) });
+
+		await service.updateMemberByAdmin({ _id: memberId, memberPassword: plaintext });
+
+		expect(authService.hashPassword).toHaveBeenCalledTimes(1);
+		expect(authService.hashPassword).toHaveBeenCalledWith(plaintext);
+		const persistedUpdate = memberModel.findOneAndUpdate.mock.calls[0][1];
+		expect(persistedUpdate.memberPassword).not.toBe(plaintext);
+		await expect(bcrypt.compare(plaintext, persistedUpdate.memberPassword)).resolves.toBe(true);
 	});
 });

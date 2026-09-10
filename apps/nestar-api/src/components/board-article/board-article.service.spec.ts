@@ -3,6 +3,7 @@ import { ObjectId } from 'bson';
 import { BoardArticleService } from './board-article.service';
 import { BoardArticleCategory, BoardArticleStoryTopic } from '../../libs/enums/board-article.enum';
 import { Direction } from '../../libs/enums/common.enum';
+import { ScholarshipProgram } from '../../libs/enums/property.enum';
 
 describe('BoardArticleService student stories contract', () => {
 	const memberId = new ObjectId();
@@ -14,6 +15,8 @@ describe('BoardArticleService student stories contract', () => {
 	const findOneAndUpdate: jest.Mock = jest.fn(() => ({ exec }));
 	const findOne: jest.Mock = jest.fn(() => ({ lean: () => ({ exec }) }));
 	const findByIdAndUpdate: jest.Mock = jest.fn(() => ({ exec }));
+	const distinctExec: jest.Mock = jest.fn();
+	const distinct: jest.Mock = jest.fn(() => ({ exec: distinctExec }));
 	const boardArticleModel = {
 		create: jest.fn(),
 		findOne,
@@ -21,7 +24,7 @@ describe('BoardArticleService student stories contract', () => {
 		findOneAndUpdate,
 		aggregate,
 	};
-	const propertyModel = { exists: jest.fn() };
+	const propertyModel = { exists: jest.fn(), distinct };
 	const memberService = { memberStatsEditor: jest.fn(), getMember: jest.fn() };
 	const viewService = { recordView: jest.fn() };
 	const likeService = { checkLikeExistence: jest.fn() };
@@ -51,6 +54,7 @@ describe('BoardArticleService student stories contract', () => {
 		likeService.checkLikeExistence.mockResolvedValue(false);
 		memberService.getMember.mockResolvedValue({ _id: memberId });
 		exec.mockResolvedValue(createdArticle);
+		distinctExec.mockResolvedValue([]);
 	});
 
 	it('returns an ACTIVE article to its owner without recording a view', async () => {
@@ -214,6 +218,39 @@ describe('BoardArticleService student stories contract', () => {
 		await service.getBoardArticles(memberId as any, { page: 1, limit: 10, search: { [field]: value } } as any);
 		const match = aggregate.mock.calls[0][0][0].$match;
 		expect(match[field]).toEqual(field === 'relatedScholarshipId' ? scholarshipId : value);
+	});
+
+	it('resolves every scholarship ID for a programme and filters stories with $in', async () => {
+		const secondScholarshipId = new ObjectId();
+		distinctExec.mockResolvedValueOnce([scholarshipId, secondScholarshipId]);
+		exec.mockResolvedValueOnce([{ list: [], metaCounter: [] }]);
+
+		await service.getBoardArticles(memberId as any, {
+			page: 1,
+			limit: 10,
+			search: { scholarshipProgram: ScholarshipProgram.GKS },
+		} as any);
+
+		expect(distinct).toHaveBeenCalledWith('_id', { scholarshipProgram: ScholarshipProgram.GKS });
+		expect(distinct.mock.calls[0][1]).not.toHaveProperty('scholarshipTitle');
+		expect(distinct.mock.calls[0][1]).not.toHaveProperty('providerName');
+		expect(aggregate.mock.calls[0][0][0].$match).toEqual({
+			articleStatus: 'ACTIVE',
+			relatedScholarshipId: { $in: [scholarshipId, secondScholarshipId] },
+		});
+	});
+
+	it('returns an empty article result when no scholarships match the programme', async () => {
+		distinctExec.mockResolvedValueOnce([]);
+
+		await expect(service.getBoardArticles(memberId as any, {
+			page: 1,
+			limit: 10,
+			search: { scholarshipProgram: ScholarshipProgram.DAAD },
+		} as any)).resolves.toEqual({ list: [], metaCounter: [] });
+
+		expect(distinct).toHaveBeenCalledWith('_id', { scholarshipProgram: ScholarshipProgram.DAAD });
+		expect(aggregate).not.toHaveBeenCalled();
 	});
 
 	it('keeps default sorting and pagination unchanged without new filters', async () => {
