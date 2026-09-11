@@ -68,7 +68,7 @@ export class BoardArticleService {
         }
 
         //@ts-ignore
-        targetBoardArticle.memberData = await this.memberService.getMember(null, targetBoardArticle.memberId);
+        targetBoardArticle.memberData = await this.memberService.getPublicMember(null, targetBoardArticle.memberId);
         return targetBoardArticle;
     }
 

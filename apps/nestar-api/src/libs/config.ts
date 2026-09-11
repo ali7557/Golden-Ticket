@@ -102,11 +102,24 @@ export const lookupAuthMemberFollowed = (input: LookupAuthMemberFollowed) => {
 	};
 };
 
+export const publicMemberProjection = {
+	_id: 1,
+	memberType: 1,
+	memberNick: 1,
+	memberFullName: 1,
+	memberImage: 1,
+	memberDesc: 1,
+	memberProperties: 1,
+	memberArticles: 1,
+	memberFollowers: 1,
+	memberFollowings: 1,
+};
 export const lookupMember = {
 	$lookup: {
 		from: 'members',
 		localField: 'memberId',
 		foreignField: '_id',
+		pipeline: [{ $project: publicMemberProjection }],
 		as: 'memberData',
 	},
 };
@@ -116,6 +129,7 @@ export const lookupFollowingData = {
 		from: 'members',
 		localField: 'followingId',
 		foreignField: '_id',
+		pipeline: [{ $project: publicMemberProjection }],
 		as: 'followingData',
 	},
 };
@@ -124,6 +138,7 @@ export const lookupFollowerData = {
 		from: 'members',
 		localField: 'followerId',
 		foreignField: '_id',
+		pipeline: [{ $project: publicMemberProjection }],
 		as: 'followerData',
 	},
 };
@@ -133,6 +148,7 @@ export const lookupFavorite = {
 		from: 'members',
 		localField: 'favoriteProperty.memberId',
 		foreignField: '_id',
+		pipeline: [{ $project: publicMemberProjection }],
 		as: 'favoriteProperty.memberData',
 	},
 };
@@ -141,6 +157,7 @@ export const lookupVisit = {
 		from: 'members',
 		localField: 'visitedProperty.memberId',
 		foreignField: '_id',
+		pipeline: [{ $project: publicMemberProjection }],
 		as: 'visitedProperty.memberData',
 	},
 };

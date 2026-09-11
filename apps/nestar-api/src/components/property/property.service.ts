@@ -82,7 +82,7 @@ export class PropertyService {
 			if (recorded) { await this.propertyStatsEditor({ _id: propertyId, targetKey: 'propertyViews', modifier: 1 }); target.propertyViews++; }
 			target.meLiked = await this.likeService.checkLikeExistence({ memberId, likeRefId: propertyId, likeGroup: LikeGroup.PROPERTY });
 		}
-		target.memberData = await this.memberService.getMember(null as any, target.memberId).catch((error) => {
+		target.memberData = await this.memberService.getPublicMember(null as any, target.memberId).catch((error) => {
 			if (error instanceof InternalServerErrorException && error.message === Message.NO_DATA_FOUND) return undefined;
 			throw error;
 		});

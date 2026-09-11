@@ -5,9 +5,12 @@ import { Connection } from 'mongoose';
 @Module({
     imports: [
         MongooseModule.forRootAsync({
-            useFactory: () => ({
-                uri: process.env.NODE_ENV === "production" ? process.env.MONGO_PROD : process.env.MONGO_DEV
-            })
+            useFactory: () => {
+                const variableName = process.env.NODE_ENV === 'production' ? 'MONGO_PROD' : 'MONGO_DEV';
+                const uri = process.env[variableName]?.trim();
+                if (!uri) throw new Error(`${variableName} environment variable is required and must not be empty.`);
+                return { uri };
+            }
         })
     ],
     exports: [MongooseModule],

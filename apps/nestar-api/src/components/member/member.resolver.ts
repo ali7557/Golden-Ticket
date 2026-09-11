@@ -3,6 +3,7 @@ import { MemberService } from './member.service';
 import { BadRequestException, InternalServerErrorException, UseGuards } from '@nestjs/common';
 import { AgentsInquiry, LoginInput, MemberInput, MembersInquiry } from '../../libs/dto/member/member.input';
 import { Member, Members } from '../../libs/dto/member/member';
+import { PublicMember, PublicMembers } from '../../libs/dto/member/member-public';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { AuthMember } from '../auth/decorators/authMember.decorator';
 import type { ObjectId } from 'mongoose';
@@ -156,22 +157,22 @@ export class MemberResolver {
     }
 
     @UseGuards(WithoutGuard)
-    @Query(() => Member)
+    @Query(() => PublicMember)
     public async getMember (
         @Args("memberId") input: string,
         @AuthMember('_id') memberId: ObjectId,
-    ): Promise<Member> {
+    ): Promise<PublicMember> {
         console.log("Query: getMember");
         const targetId = shapeIntoMongoObjectId(input);
-        return await this.memberService.getMember(memberId, targetId);
+        return await this.memberService.getPublicMember(memberId, targetId);
     }
 
     @UseGuards(WithoutGuard)
-    @Query(() => Members)
+    @Query(() => PublicMembers)
     public async getAgents(
         @Args('input') input: AgentsInquiry, 
         @AuthMember('_id') memberId: ObjectId
-    ): Promise<Members> {
+    ): Promise<PublicMembers> {
         console.log("Query: getagents");
         return await this.memberService.getAgents(memberId, input);
     }

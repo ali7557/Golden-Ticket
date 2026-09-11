@@ -7,6 +7,16 @@ import * as express from 'express';
 import { WsAdapter } from '@nestjs/platform-ws';
 
 async function bootstrap() {
+	const isProduction = process.env.NODE_ENV === 'production';
+	const allowedOrigins = (process.env.CORS_ALLOWED_ORIGINS ?? '')
+		.split(',')
+		.map((origin) => origin.trim())
+		.filter(Boolean);
+
+	if (isProduction && allowedOrigins.length === 0) {
+		throw new Error('CORS_ALLOWED_ORIGINS environment variable is required in production.');
+	}
+
 	const app = await NestFactory.create(AppModule);
 	app.useGlobalPipes(new ValidationPipe({
 		exceptionFactory: (validationErrors: ValidationError[] = []) => {
@@ -37,12 +47,13 @@ async function bootstrap() {
 		},
 	})); // middleware integration
 	app.useGlobalInterceptors(new LoggingInterceptor()); // middleware integration
-	app.enableCors({ origin: true, credentials: true });
+	app.enableCors({ origin: isProduction ? allowedOrigins : true, credentials: true });
 
 	app.use(graphqlUploadExpress({ maxFileSize: 15000000, maxFiles: 10 }));
 	app.use('/uploads', express.static('./uploads'));
 
 	app.useWebSocketAdapter(new WsAdapter(app));
-	await app.listen(process.env.PORT_API ?? 3000);
+	const port = process.env.PORT_API?.trim() || process.env.PORT?.trim() || '3000';
+	await app.listen(port);
 }
 bootstrap();

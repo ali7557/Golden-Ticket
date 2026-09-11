@@ -1,7 +1,8 @@
 import { Field, Int, ObjectType } from '@nestjs/graphql';
 import type { ObjectId } from 'mongoose';
 import { DegreeLevel, FundingCoverage, PropertyLocation, PropertyStatus, PropertyType, ScholarshipProgram, ScholarshipStatus, ScholarshipType } from '../../enums/property.enum';
-import { Member, TotalCounter } from '../member/member';
+import { TotalCounter } from '../member/member';
+import { PublicMember } from '../member/member-public';
 import { MeLiked } from '../like/like';
 
 const deprecated = 'Deprecated real-estate compatibility field; use scholarship fields.';
@@ -63,7 +64,7 @@ export class Property {
 	@Field(() => Date) createdAt: Date;
 	@Field(() => Date) updatedAt: Date;
 	@Field(() => [MeLiked], { nullable: true }) meLiked?: MeLiked[];
-	@Field(() => Member, { nullable: true }) memberData?: Member;
+	@Field(() => PublicMember, { nullable: true }) memberData?: PublicMember;
 }
 
 @ObjectType()

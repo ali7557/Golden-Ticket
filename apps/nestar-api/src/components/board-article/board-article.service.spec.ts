@@ -25,7 +25,7 @@ describe('BoardArticleService student stories contract', () => {
 		aggregate,
 	};
 	const propertyModel = { exists: jest.fn(), distinct };
-	const memberService = { memberStatsEditor: jest.fn(), getMember: jest.fn() };
+	const memberService = { memberStatsEditor: jest.fn(), getPublicMember: jest.fn() };
 	const viewService = { recordView: jest.fn() };
 	const likeService = { checkLikeExistence: jest.fn() };
 	const service = new BoardArticleService(
@@ -52,7 +52,7 @@ describe('BoardArticleService student stories contract', () => {
 		findByIdAndUpdate.mockReturnValue({ exec });
 		viewService.recordView.mockResolvedValue(false);
 		likeService.checkLikeExistence.mockResolvedValue(false);
-		memberService.getMember.mockResolvedValue({ _id: memberId });
+		memberService.getPublicMember.mockResolvedValue({ _id: memberId });
 		exec.mockResolvedValue(createdArticle);
 		distinctExec.mockResolvedValue([]);
 	});
