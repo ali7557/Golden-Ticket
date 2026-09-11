@@ -344,6 +344,9 @@ describe('MentorService', () => {
 		expect(pipeline[0]).toEqual({ $match: { memberId, deletedAt: { $exists: false }, verificationStatus: MentorVerificationStatus.VERIFIED } });
 		const project = pipeline.find((stage: any) => stage.$project).$project;
 		expect(project.scholarship.scholarshipTitle).toBe('$scholarship.scholarshipTitle');
+		expect(project.scholarship.scholarshipLogo).toBe('$scholarship.scholarshipLogo');
+		expect(project.scholarship.scholarshipCoverImage).toBe('$scholarship.scholarshipCoverImage');
+		expect(project.scholarship.scholarshipImages).toBe('$scholarship.scholarshipImages');
 		expect(JSON.stringify(project)).not.toMatch(/rejectionReason|reviewedByMemberId|verificationStatus|deletedAt/);
 	});
 

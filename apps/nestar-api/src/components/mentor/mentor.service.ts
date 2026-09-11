@@ -329,7 +329,7 @@ export class MentorService {
 				memberId: 1, scholarshipId: 1, universityName: 1, hostCountry: 1, degreeLevel: 1, fieldOfStudy: 1,
 				awardYear: 1, studyStartYear: 1, studyEndYear: 1, currentStatus: 1, experienceTitle: 1, experienceSummary: 1,
 				applicationTips: 1, interviewTips: 1, advice: 1, experienceImages: 1, createdAt: 1, updatedAt: 1,
-				scholarship: { _id: '$scholarship._id', scholarshipTitle: '$scholarship.scholarshipTitle', providerName: '$scholarship.providerName', hostCountry: '$scholarship.hostCountry', scholarshipImages: '$scholarship.scholarshipImages', publicationStatus: '$scholarship.publicationStatus' },
+				scholarship: { _id: '$scholarship._id', scholarshipTitle: '$scholarship.scholarshipTitle', providerName: '$scholarship.providerName', hostCountry: '$scholarship.hostCountry', scholarshipLogo: '$scholarship.scholarshipLogo', scholarshipCoverImage: '$scholarship.scholarshipCoverImage', scholarshipImages: '$scholarship.scholarshipImages', publicationStatus: '$scholarship.publicationStatus' },
 			} },
 			{ $facet: { list: [{ $skip: (page - 1) * limit }, { $limit: limit }], metaCounter: [{ $count: 'total' }] } },
 		]).exec();

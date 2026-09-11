@@ -18,6 +18,8 @@ export class MentorScholarshipSummary {
 	@Field(() => String, { nullable: true }) scholarshipTitle?: string;
 	@Field(() => String, { nullable: true }) providerName?: string;
 	@Field(() => String, { nullable: true }) hostCountry?: string;
+	@Field(() => String, { nullable: true }) scholarshipLogo?: string;
+	@Field(() => String, { nullable: true }) scholarshipCoverImage?: string;
 	@Field(() => [String], { nullable: true }) scholarshipImages?: string[];
 	@Field(() => ScholarshipStatus, { nullable: true }) publicationStatus?: ScholarshipStatus;
 }
