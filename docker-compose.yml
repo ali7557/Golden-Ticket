@@ -1,0 +1,35 @@
+services:
+  golden-ticket-api:
+    container_name: golden-ticket-api
+    restart: unless-stopped
+    image: node:20
+    ports:
+      - "4001:3007"
+    volumes:
+      - ./:/usr/src/golden-ticket
+      - ./uploads:/usr/src/golden-ticket/uploads
+    working_dir: /usr/src/golden-ticket
+    env_file:
+      - .env
+    networks:
+      - golden-ticket-network
+    command: bash -c "npm install && npm run build && npm run start:prod"
+
+  golden-ticket-batch:
+    container_name: golden-ticket-batch
+    restart: always
+    image: node:20
+    ports:
+      - "4002:3008"
+    volumes:
+      - ./:/usr/src/golden-ticket
+    working_dir: /usr/src/golden-ticket
+    env_file:
+      - .env
+    networks:
+      - golden-ticket-network
+    command: bash -c "npm install && npm run build && npm run start:prod:batch"
+
+networks:
+  golden-ticket-network:
+    driver: bridge
