@@ -28,7 +28,7 @@ services:
       - .env
     networks:
       - golden-ticket-network
-    command: bash -c "npm install && npm run build && npm run start:prod:batch"
+    command: bash -c "npm install && npx nest build nestar-batch && npm run start:prod:batch"
 
 networks:
   golden-ticket-network:
