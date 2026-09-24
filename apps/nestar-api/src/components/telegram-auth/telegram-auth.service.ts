@@ -3,6 +3,7 @@ import {
 	Inject,
 	Injectable,
 	InternalServerErrorException,
+	Logger,
 	UnauthorizedException,
 } from '@nestjs/common';
 import { HttpService } from '@nestjs/axios';
@@ -42,6 +43,7 @@ type TelegramSignupTicket = {
 
 @Injectable()
 export class TelegramAuthService {
+	private readonly logger = new Logger(TelegramAuthService.name);
 	private readonly telegramJwks = createRemoteJWKSet(new URL(TELEGRAM_JWKS_ENDPOINT));
 
 	constructor(
@@ -123,8 +125,17 @@ export class TelegramAuthService {
 			);
 			if (!response.data.id_token) throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
 			return response.data.id_token;
-		} catch (err) {
+		} catch (err: any) {
 			if (err instanceof UnauthorizedException) throw err;
+			this.logger.error('Telegram token exchange failed', {
+				status: err?.response?.status,
+				error: err?.response?.data?.error,
+				errorDescription: err?.response?.data?.error_description,
+				hasClientId: Boolean(clientId),
+				hasClientSecret: Boolean(clientSecret),
+				hasRedirectUri: Boolean(redirectUri),
+				redirectUri,
+			});
 			throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
 		}
 	}

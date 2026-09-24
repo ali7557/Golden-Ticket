@@ -147,10 +147,36 @@ describe('TelegramAuthService', () => {
 	);
 
 	it('rejects a failed or replayed authorization code', async () => {
-		httpService.post.mockReturnValue(throwError(() => new Error('invalid_grant')));
+		const loggerError = jest.spyOn((service as any).logger, 'error').mockImplementation();
+		httpService.post.mockReturnValue(
+			throwError(() => ({
+				response: {
+					status: 400,
+					data: {
+						error: 'invalid_grant',
+						error_description: 'Authorization code is invalid',
+						access_token: 'must-not-be-logged',
+					},
+				},
+				config: { headers: { Authorization: 'must-not-be-logged' } },
+			})),
+		);
 		await expect((service as any).exchangeAuthorizationCode(loginInput)).rejects.toBeInstanceOf(
 			UnauthorizedException,
 		);
+		expect(loggerError).toHaveBeenCalledWith('Telegram token exchange failed', {
+			status: 400,
+			error: 'invalid_grant',
+			errorDescription: 'Authorization code is invalid',
+			hasClientId: true,
+			hasClientSecret: true,
+			hasRedirectUri: true,
+			redirectUri: 'https://golden-ticket.example/auth/telegram/callback',
+		});
+		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('telegram-code');
+		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('a'.repeat(43));
+		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('telegram-client-secret');
+		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('must-not-be-logged');
 	});
 
 	it('rejects a token exchange response without an ID token', async () => {
