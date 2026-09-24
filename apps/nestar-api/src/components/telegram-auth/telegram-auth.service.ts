@@ -26,6 +26,10 @@ export const TELEGRAM_JWT_VERIFIER = 'TELEGRAM_JWT_VERIFIER';
 
 type TelegramTokenResponse = {
 	id_token?: string;
+	access_token?: string;
+	token_type?: string;
+	error?: string;
+	error_description?: string;
 };
 
 type TelegramProfile = JWTPayload & {
@@ -106,6 +110,8 @@ export class TelegramAuthService {
 
 	private async exchangeAuthorizationCode(input: TelegramLoginInput): Promise<string> {
 		const { clientId, clientSecret, redirectUri } = this.getTelegramConfig();
+		let responseStatus: number | undefined;
+		let responseData: TelegramTokenResponse | undefined;
 		const body = new URLSearchParams({
 			grant_type: 'authorization_code',
 			code: input.authorizationCode,
@@ -123,14 +129,25 @@ export class TelegramAuthService {
 					},
 				}),
 			);
+			responseStatus = response.status;
+			responseData = response.data;
+			this.logger.log('Telegram token exchange response', {
+				status: response.status,
+				hasIdToken: Boolean(response.data.id_token),
+				hasAccessToken: Boolean(response.data.access_token),
+				hasTokenType: Boolean(response.data.token_type),
+				error: response.data.error,
+				errorDescription: response.data.error_description,
+			});
 			if (!response.data.id_token) throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
 			return response.data.id_token;
 		} catch (err: any) {
-			if (err instanceof UnauthorizedException) throw err;
+			const failureStatus = err?.response?.status ?? responseStatus;
+			const failureData = err?.response?.data ?? responseData;
 			this.logger.error('Telegram token exchange failed', {
-				status: err?.response?.status,
-				error: err?.response?.data?.error,
-				errorDescription: err?.response?.data?.error_description,
+				status: failureStatus,
+				error: failureData?.error,
+				errorDescription: failureData?.error_description,
 				hasClientId: Boolean(clientId),
 				hasClientSecret: Boolean(clientSecret),
 				hasRedirectUri: Boolean(redirectUri),

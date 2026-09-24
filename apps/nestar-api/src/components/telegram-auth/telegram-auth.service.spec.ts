@@ -98,7 +98,17 @@ describe('TelegramAuthService', () => {
 	});
 
 	it('exchanges the authorization code with PKCE and fixed configured redirect URI', async () => {
-		httpService.post.mockReturnValue(of({ data: { id_token: 'telegram-id-token' } }));
+		const loggerLog = jest.spyOn((service as any).logger, 'log').mockImplementation();
+		httpService.post.mockReturnValue(
+			of({
+				status: 200,
+				data: {
+					id_token: 'telegram-id-token',
+					access_token: 'telegram-access-token',
+					token_type: 'Bearer',
+				},
+			}),
+		);
 
 		await expect((service as any).exchangeAuthorizationCode(loginInput)).resolves.toBe('telegram-id-token');
 
@@ -113,6 +123,19 @@ describe('TelegramAuthService', () => {
 		expect(config.headers.Authorization).toBe(
 			`Basic ${Buffer.from('123456789:telegram-client-secret').toString('base64')}`,
 		);
+		expect(loggerLog).toHaveBeenCalledWith('Telegram token exchange response', {
+			status: 200,
+			hasIdToken: true,
+			hasAccessToken: true,
+			hasTokenType: true,
+			error: undefined,
+			errorDescription: undefined,
+		});
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-id-token');
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-access-token');
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-code');
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('a'.repeat(43));
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-client-secret');
 	});
 
 	it('verifies Telegram signature and required OIDC claims', async () => {
@@ -180,10 +203,32 @@ describe('TelegramAuthService', () => {
 	});
 
 	it('rejects a token exchange response without an ID token', async () => {
-		httpService.post.mockReturnValue(of({ data: { access_token: 'not-used' } }));
+		const loggerLog = jest.spyOn((service as any).logger, 'log').mockImplementation();
+		const loggerError = jest.spyOn((service as any).logger, 'error').mockImplementation();
+		httpService.post.mockReturnValue(
+			of({ status: 200, data: { access_token: 'not-used', token_type: 'Bearer' } }),
+		);
 		await expect((service as any).exchangeAuthorizationCode(loginInput)).rejects.toBeInstanceOf(
 			UnauthorizedException,
 		);
+		expect(loggerLog).toHaveBeenCalledWith('Telegram token exchange response', {
+			status: 200,
+			hasIdToken: false,
+			hasAccessToken: true,
+			hasTokenType: true,
+			error: undefined,
+			errorDescription: undefined,
+		});
+		expect(loggerError).toHaveBeenCalledWith('Telegram token exchange failed', {
+			status: 200,
+			error: undefined,
+			errorDescription: undefined,
+			hasClientId: true,
+			hasClientSecret: true,
+			hasRedirectUri: true,
+			redirectUri: 'https://golden-ticket.example/auth/telegram/callback',
+		});
+		expect(JSON.stringify([...loggerLog.mock.calls, ...loggerError.mock.calls])).not.toContain('not-used');
 	});
 
 	it.each([MemberStatus.BLOCK, MemberStatus.DELETE])('rejects a %s Telegram member', async (memberStatus) => {
