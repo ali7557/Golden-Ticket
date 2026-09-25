@@ -111,6 +111,8 @@ export class TelegramAuthService {
 
 	private async exchangeAuthorizationCode(input: TelegramLoginInput): Promise<string> {
 		const { clientId, clientSecret, redirectUri } = this.getTelegramConfig();
+		const transport: 'axios' | 'fetch' =
+			process.env.TELEGRAM_OAUTH_DEBUG_TRANSPORT === 'fetch' ? 'fetch' : 'axios';
 		let responseStatus: number | undefined;
 		let responseData: TelegramTokenResponse | undefined;
 		const sha256 = (value: string): string => createHash('sha256').update(value, 'utf8').digest('hex');
@@ -139,41 +141,52 @@ export class TelegramAuthService {
 			basicAuthUsernameEqualsClientId: basicAuthUsername === clientId,
 			clientSecretLength: clientSecret.length,
 		});
+		const authorization = `Basic ${Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')}`;
+		const logTransportResult = (): void => {
+			this.logger.log('Telegram OAuth transport result', {
+				traceId: input.traceId,
+				transport,
+				status: responseStatus,
+				error: responseData?.error,
+				errorDescription: responseData?.error_description,
+				hasIdToken: Boolean(responseData?.id_token),
+				hasAccessToken: Boolean(responseData?.access_token),
+				hasTokenType: Boolean(responseData?.token_type),
+			});
+		};
 
 		try {
-			const response = await firstValueFrom(
-				this.httpService.post<TelegramTokenResponse>(TELEGRAM_TOKEN_ENDPOINT, body.toString(), {
+			if (transport === 'fetch') {
+				const response = await fetch(TELEGRAM_TOKEN_ENDPOINT, {
+					method: 'POST',
 					headers: {
-						Authorization: `Basic ${Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')}`,
+						Authorization: authorization,
 						'Content-Type': 'application/x-www-form-urlencoded',
 					},
-				}),
-			);
-			responseStatus = response.status;
-			responseData = response.data;
-			this.logger.log('Telegram token exchange response', {
-				traceId: input.traceId,
-				status: response.status,
-				hasIdToken: Boolean(response.data.id_token),
-				hasAccessToken: Boolean(response.data.access_token),
-				hasTokenType: Boolean(response.data.token_type),
-				error: response.data.error,
-				errorDescription: response.data.error_description,
-			});
-			if (!response.data.id_token) throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
-			return response.data.id_token;
+					body: body.toString(),
+				});
+				responseStatus = response.status;
+				responseData = (await response.json()) as TelegramTokenResponse;
+			} else {
+				const response = await firstValueFrom(
+					this.httpService.post<TelegramTokenResponse>(TELEGRAM_TOKEN_ENDPOINT, body.toString(), {
+						headers: {
+							Authorization: authorization,
+							'Content-Type': 'application/x-www-form-urlencoded',
+						},
+					}),
+				);
+				responseStatus = response.status;
+				responseData = response.data;
+			}
+			logTransportResult();
+			if (!responseData.id_token) throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
+			return responseData.id_token;
 		} catch (err: any) {
-			const failureStatus = err?.response?.status ?? responseStatus;
-			const failureData = err?.response?.data ?? responseData;
-			this.logger.error('Telegram token exchange failed', {
-				traceId: input.traceId,
-				status: failureStatus,
-				error: failureData?.error,
-				errorDescription: failureData?.error_description,
-				hasIdToken: Boolean(failureData?.id_token),
-				hasAccessToken: Boolean(failureData?.access_token),
-				hasTokenType: Boolean(failureData?.token_type),
-			});
+			if (err instanceof UnauthorizedException) throw err;
+			responseStatus = err?.response?.status ?? responseStatus;
+			responseData = err?.response?.data ?? responseData;
+			logTransportResult();
 			throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
 		}
 	}

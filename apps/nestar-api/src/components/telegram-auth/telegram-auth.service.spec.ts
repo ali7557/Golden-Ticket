@@ -12,6 +12,7 @@ describe('TelegramAuthService', () => {
 	const signupTicketJwt = { signAsync: jest.fn(), verifyAsync: jest.fn() };
 	const httpService = { post: jest.fn() };
 	const telegramJwtVerify = jest.fn();
+	const originalFetch = global.fetch;
 	const loginInput = {
 		authorizationCode: 'telegram-code',
 		codeVerifier: 'a'.repeat(43),
@@ -25,6 +26,8 @@ describe('TelegramAuthService', () => {
 		process.env.TELEGRAM_CLIENT_SECRET = 'telegram-client-secret';
 		process.env.TELEGRAM_REDIRECT_URI = 'https://golden-ticket.example/auth/telegram/callback';
 		process.env.TELEGRAM_SIGNUP_TOKEN_SECRET = 'telegram-signup-secret';
+		delete process.env.TELEGRAM_OAUTH_DEBUG_TRANSPORT;
+		global.fetch = originalFetch;
 		service = new TelegramAuthService(
 			memberModel as any,
 			authService as any,
@@ -32,6 +35,10 @@ describe('TelegramAuthService', () => {
 			httpService as any,
 			telegramJwtVerify as any,
 		);
+	});
+
+	afterAll(() => {
+		global.fetch = originalFetch;
 	});
 
 	it('returns a signup ticket without creating a member for a new Telegram identity', async () => {
@@ -139,14 +146,15 @@ describe('TelegramAuthService', () => {
 			basicAuthUsernameEqualsClientId: true,
 			clientSecretLength: 22,
 		});
-		expect(loggerLog).toHaveBeenCalledWith('Telegram token exchange response', {
+		expect(loggerLog).toHaveBeenCalledWith('Telegram OAuth transport result', {
 			traceId: 'trace_id_1234567890',
+			transport: 'axios',
 			status: 200,
+			error: undefined,
+			errorDescription: undefined,
 			hasIdToken: true,
 			hasAccessToken: true,
 			hasTokenType: true,
-			error: undefined,
-			errorDescription: undefined,
 		});
 		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-id-token');
 		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-access-token');
@@ -187,7 +195,7 @@ describe('TelegramAuthService', () => {
 	);
 
 	it('rejects a failed or replayed authorization code', async () => {
-		const loggerError = jest.spyOn((service as any).logger, 'error').mockImplementation();
+		const loggerLog = jest.spyOn((service as any).logger, 'log').mockImplementation();
 		httpService.post.mockReturnValue(
 			throwError(() => ({
 				response: {
@@ -204,8 +212,9 @@ describe('TelegramAuthService', () => {
 		await expect((service as any).exchangeAuthorizationCode(loginInput)).rejects.toBeInstanceOf(
 			UnauthorizedException,
 		);
-		expect(loggerError).toHaveBeenCalledWith('Telegram token exchange failed', {
+		expect(loggerLog).toHaveBeenCalledWith('Telegram OAuth transport result', {
 			traceId: 'trace_id_1234567890',
+			transport: 'axios',
 			status: 400,
 			error: 'invalid_grant',
 			errorDescription: 'Authorization code is invalid',
@@ -213,32 +222,65 @@ describe('TelegramAuthService', () => {
 			hasAccessToken: true,
 			hasTokenType: false,
 		});
-		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('telegram-code');
-		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('a'.repeat(43));
-		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('telegram-client-secret');
-		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('must-not-be-logged');
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-code');
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('a'.repeat(43));
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-client-secret');
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('must-not-be-logged');
+	});
+
+	it('uses native fetch only when the temporary debug transport is selected', async () => {
+		process.env.TELEGRAM_OAUTH_DEBUG_TRANSPORT = 'fetch';
+		const loggerLog = jest.spyOn((service as any).logger, 'log').mockImplementation();
+		const fetchMock = jest.fn().mockResolvedValue({
+			status: 400,
+			json: jest.fn().mockResolvedValue({
+				error: 'invalid_client',
+				error_description: 'Client authentication failed',
+			}),
+		});
+		global.fetch = fetchMock as any;
+
+		await expect((service as any).exchangeAuthorizationCode(loginInput)).rejects.toBeInstanceOf(
+			UnauthorizedException,
+		);
+
+		expect(httpService.post).not.toHaveBeenCalled();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		const [url, request] = fetchMock.mock.calls[0];
+		const body = new URLSearchParams(request.body);
+		expect(url).toBe('https://oauth.telegram.org/token');
+		expect([...body.keys()]).toEqual(['grant_type', 'code', 'redirect_uri', 'client_id', 'code_verifier']);
+		expect(body.get('code')).toBe(loginInput.authorizationCode);
+		expect(body.get('code_verifier')).toBe(loginInput.codeVerifier);
+		expect(request.headers.Authorization).toBe(
+			`Basic ${Buffer.from('123456789:telegram-client-secret').toString('base64')}`,
+		);
+		expect(loggerLog).toHaveBeenCalledWith('Telegram OAuth transport result', {
+			traceId: 'trace_id_1234567890',
+			transport: 'fetch',
+			status: 400,
+			error: 'invalid_client',
+			errorDescription: 'Client authentication failed',
+			hasIdToken: false,
+			hasAccessToken: false,
+			hasTokenType: false,
+		});
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-code');
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('a'.repeat(43));
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('telegram-client-secret');
 	});
 
 	it('rejects a token exchange response without an ID token', async () => {
 		const loggerLog = jest.spyOn((service as any).logger, 'log').mockImplementation();
-		const loggerError = jest.spyOn((service as any).logger, 'error').mockImplementation();
 		httpService.post.mockReturnValue(
 			of({ status: 200, data: { access_token: 'not-used', token_type: 'Bearer' } }),
 		);
 		await expect((service as any).exchangeAuthorizationCode(loginInput)).rejects.toBeInstanceOf(
 			UnauthorizedException,
 		);
-		expect(loggerLog).toHaveBeenCalledWith('Telegram token exchange response', {
+		expect(loggerLog).toHaveBeenCalledWith('Telegram OAuth transport result', {
 			traceId: 'trace_id_1234567890',
-			status: 200,
-			hasIdToken: false,
-			hasAccessToken: true,
-			hasTokenType: true,
-			error: undefined,
-			errorDescription: undefined,
-		});
-		expect(loggerError).toHaveBeenCalledWith('Telegram token exchange failed', {
-			traceId: 'trace_id_1234567890',
+			transport: 'axios',
 			status: 200,
 			error: undefined,
 			errorDescription: undefined,
@@ -246,7 +288,7 @@ describe('TelegramAuthService', () => {
 			hasAccessToken: true,
 			hasTokenType: true,
 		});
-		expect(JSON.stringify([...loggerLog.mock.calls, ...loggerError.mock.calls])).not.toContain('not-used');
+		expect(JSON.stringify(loggerLog.mock.calls)).not.toContain('not-used');
 	});
 
 	it.each([MemberStatus.BLOCK, MemberStatus.DELETE])('rejects a %s Telegram member', async (memberStatus) => {
