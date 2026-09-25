@@ -1,5 +1,5 @@
 import { Field, InputType } from '@nestjs/graphql';
-import { IsNotEmpty, Length, Matches } from 'class-validator';
+import { IsNotEmpty, IsOptional, Length, Matches } from 'class-validator';
 
 @InputType()
 export class TelegramLoginInput {
@@ -12,6 +12,12 @@ export class TelegramLoginInput {
 	@Matches(/^[A-Za-z0-9\-._~]+$/)
 	@Field(() => String)
 	codeVerifier: string;
+
+	@IsOptional()
+	@Length(16, 128)
+	@Matches(/^[A-Za-z0-9_-]+$/)
+	@Field(() => String, { nullable: true })
+	traceId?: string;
 }
 
 @InputType()

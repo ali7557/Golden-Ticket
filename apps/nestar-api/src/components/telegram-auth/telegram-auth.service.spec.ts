@@ -15,6 +15,7 @@ describe('TelegramAuthService', () => {
 	const loginInput = {
 		authorizationCode: 'telegram-code',
 		codeVerifier: 'a'.repeat(43),
+		traceId: 'trace_id_1234567890',
 	};
 	let service: TelegramAuthService;
 
@@ -123,7 +124,23 @@ describe('TelegramAuthService', () => {
 		expect(config.headers.Authorization).toBe(
 			`Basic ${Buffer.from('123456789:telegram-client-secret').toString('base64')}`,
 		);
+		expect(loggerLog).toHaveBeenCalledWith('Telegram OAuth exchange fingerprint', {
+			traceId: 'trace_id_1234567890',
+			clientIdLength: 9,
+			clientIdSha256: expect.any(String),
+			redirectUriLength: 52,
+			redirectUriSha256: expect.any(String),
+			codeVerifierLength: 43,
+			codeVerifierSha256: expect.any(String),
+			derivedCodeChallengeSha256: expect.any(String),
+			authorizationCodeLength: 13,
+			authorizationCodeSha256: expect.any(String),
+			formFieldNames: ['grant_type', 'code', 'redirect_uri', 'client_id', 'code_verifier'],
+			basicAuthUsernameEqualsClientId: true,
+			clientSecretLength: 22,
+		});
 		expect(loggerLog).toHaveBeenCalledWith('Telegram token exchange response', {
+			traceId: 'trace_id_1234567890',
 			status: 200,
 			hasIdToken: true,
 			hasAccessToken: true,
@@ -188,13 +205,13 @@ describe('TelegramAuthService', () => {
 			UnauthorizedException,
 		);
 		expect(loggerError).toHaveBeenCalledWith('Telegram token exchange failed', {
+			traceId: 'trace_id_1234567890',
 			status: 400,
 			error: 'invalid_grant',
 			errorDescription: 'Authorization code is invalid',
-			hasClientId: true,
-			hasClientSecret: true,
-			hasRedirectUri: true,
-			redirectUri: 'https://golden-ticket.example/auth/telegram/callback',
+			hasIdToken: false,
+			hasAccessToken: true,
+			hasTokenType: false,
 		});
 		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('telegram-code');
 		expect(JSON.stringify(loggerError.mock.calls)).not.toContain('a'.repeat(43));
@@ -212,6 +229,7 @@ describe('TelegramAuthService', () => {
 			UnauthorizedException,
 		);
 		expect(loggerLog).toHaveBeenCalledWith('Telegram token exchange response', {
+			traceId: 'trace_id_1234567890',
 			status: 200,
 			hasIdToken: false,
 			hasAccessToken: true,
@@ -220,13 +238,13 @@ describe('TelegramAuthService', () => {
 			errorDescription: undefined,
 		});
 		expect(loggerError).toHaveBeenCalledWith('Telegram token exchange failed', {
+			traceId: 'trace_id_1234567890',
 			status: 200,
 			error: undefined,
 			errorDescription: undefined,
-			hasClientId: true,
-			hasClientSecret: true,
-			hasRedirectUri: true,
-			redirectUri: 'https://golden-ticket.example/auth/telegram/callback',
+			hasIdToken: false,
+			hasAccessToken: true,
+			hasTokenType: true,
 		});
 		expect(JSON.stringify([...loggerLog.mock.calls, ...loggerError.mock.calls])).not.toContain('not-used');
 	});

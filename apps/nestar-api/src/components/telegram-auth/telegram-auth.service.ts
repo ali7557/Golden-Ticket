@@ -12,6 +12,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { createRemoteJWKSet, JWTPayload, jwtVerify } from 'jose';
 import { Model } from 'mongoose';
 import { firstValueFrom } from 'rxjs';
+import { createHash } from 'crypto';
 import { AuthService } from '../auth/auth.service';
 import { CompleteTelegramSignupInput, TelegramLoginInput } from '../../libs/dto/auth/telegram-auth.input';
 import { TelegramLoginPayload } from '../../libs/dto/auth/telegram-auth';
@@ -112,6 +113,10 @@ export class TelegramAuthService {
 		const { clientId, clientSecret, redirectUri } = this.getTelegramConfig();
 		let responseStatus: number | undefined;
 		let responseData: TelegramTokenResponse | undefined;
+		const sha256 = (value: string): string => createHash('sha256').update(value, 'utf8').digest('hex');
+		const derivedCodeChallenge = createHash('sha256').update(input.codeVerifier, 'utf8').digest('base64url');
+		const basicAuthUsername = clientId;
+		const basicAuthPassword = clientSecret;
 		const body = new URLSearchParams({
 			grant_type: 'authorization_code',
 			code: input.authorizationCode,
@@ -119,12 +124,27 @@ export class TelegramAuthService {
 			client_id: clientId,
 			code_verifier: input.codeVerifier,
 		});
+		this.logger.log('Telegram OAuth exchange fingerprint', {
+			traceId: input.traceId,
+			clientIdLength: clientId.length,
+			clientIdSha256: sha256(clientId),
+			redirectUriLength: redirectUri.length,
+			redirectUriSha256: sha256(redirectUri),
+			codeVerifierLength: input.codeVerifier.length,
+			codeVerifierSha256: sha256(input.codeVerifier),
+			derivedCodeChallengeSha256: sha256(derivedCodeChallenge),
+			authorizationCodeLength: input.authorizationCode.length,
+			authorizationCodeSha256: sha256(input.authorizationCode),
+			formFieldNames: [...body.keys()],
+			basicAuthUsernameEqualsClientId: basicAuthUsername === clientId,
+			clientSecretLength: clientSecret.length,
+		});
 
 		try {
 			const response = await firstValueFrom(
 				this.httpService.post<TelegramTokenResponse>(TELEGRAM_TOKEN_ENDPOINT, body.toString(), {
 					headers: {
-						Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString('base64')}`,
+						Authorization: `Basic ${Buffer.from(`${basicAuthUsername}:${basicAuthPassword}`).toString('base64')}`,
 						'Content-Type': 'application/x-www-form-urlencoded',
 					},
 				}),
@@ -132,6 +152,7 @@ export class TelegramAuthService {
 			responseStatus = response.status;
 			responseData = response.data;
 			this.logger.log('Telegram token exchange response', {
+				traceId: input.traceId,
 				status: response.status,
 				hasIdToken: Boolean(response.data.id_token),
 				hasAccessToken: Boolean(response.data.access_token),
@@ -145,13 +166,13 @@ export class TelegramAuthService {
 			const failureStatus = err?.response?.status ?? responseStatus;
 			const failureData = err?.response?.data ?? responseData;
 			this.logger.error('Telegram token exchange failed', {
+				traceId: input.traceId,
 				status: failureStatus,
 				error: failureData?.error,
 				errorDescription: failureData?.error_description,
-				hasClientId: Boolean(clientId),
-				hasClientSecret: Boolean(clientSecret),
-				hasRedirectUri: Boolean(redirectUri),
-				redirectUri,
+				hasIdToken: Boolean(failureData?.id_token),
+				hasAccessToken: Boolean(failureData?.access_token),
+				hasTokenType: Boolean(failureData?.token_type),
 			});
 			throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
 		}
