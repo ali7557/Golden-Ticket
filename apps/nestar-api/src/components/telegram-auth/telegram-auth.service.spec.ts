@@ -8,13 +8,17 @@ describe('TelegramAuthService', () => {
 		findOne: jest.fn(),
 		create: jest.fn(),
 	};
-	const telegramMiniAppSessionModel = { create: jest.fn() };
+	const telegramMiniAppSessionModel = { updateOne: jest.fn() };
 	const authService = { createToken: jest.fn() };
 	const signupTicketJwt = { signAsync: jest.fn(), verifyAsync: jest.fn() };
 	const telegramJwtVerify = jest.fn();
 	const loginInput = { idToken: 'telegram-id-token' };
 	const createMiniAppInitData = (user: Record<string, unknown>, authDate = Math.floor(Date.now() / 1000)): string => {
-		const values = new URLSearchParams({ auth_date: String(authDate), query_id: 'mini-app-query', user: JSON.stringify(user) });
+		const values = new URLSearchParams({
+			auth_date: String(authDate),
+			query_id: 'mini-app-query',
+			user: JSON.stringify(user),
+		});
 		const dataCheckString = [...values.entries()]
 			.sort(([left], [right]) => left.localeCompare(right))
 			.map(([key, value]) => `${key}=${value}`)
@@ -30,7 +34,7 @@ describe('TelegramAuthService', () => {
 		process.env.TELEGRAM_CLIENT_ID = '123456789';
 		process.env.TELEGRAM_BOT_TOKEN = '123456789:test-bot-token';
 		process.env.TELEGRAM_MINI_APP_AUTH_MAX_AGE_SECONDS = '3600';
-		telegramMiniAppSessionModel.create.mockResolvedValue({});
+		telegramMiniAppSessionModel.updateOne.mockResolvedValue({ acknowledged: true, upsertedCount: 1 });
 		process.env.TELEGRAM_SIGNUP_TOKEN_SECRET = 'telegram-signup-secret';
 		service = new TelegramAuthService(
 			memberModel as any,
@@ -67,7 +71,11 @@ describe('TelegramAuthService', () => {
 		expect(memberModel.findOne).toHaveBeenCalledWith({ memberTelegramId: 'telegram-123' });
 		expect(memberModel.create).not.toHaveBeenCalled();
 		expect(signupTicketJwt.signAsync).toHaveBeenCalledWith(
-			expect.objectContaining({ purpose: 'telegram_signup', telegramSubject: 'telegram-123' }),
+			expect.objectContaining({
+				purpose: 'telegram_signup',
+				telegramSubject: 'telegram-123',
+				picture: 'https://example.com/avatar.png',
+			}),
 			expect.objectContaining({ secret: 'telegram-signup-secret' }),
 		);
 	});
@@ -107,16 +115,43 @@ describe('TelegramAuthService', () => {
 			member: { ...member, accessToken: 'project-jwt' },
 			requiresNickname: false,
 		});
-		expect(telegramMiniAppSessionModel.create).toHaveBeenCalledWith({
-			_id: expect.stringMatching(/^[a-f0-9]{64}$/),
-			expiresAt: expect.any(Date),
-		});
+		expect(telegramMiniAppSessionModel.updateOne).toHaveBeenCalledWith(
+			{ _id: expect.stringMatching(/^[a-f0-9]{64}$/) },
+			{ $setOnInsert: { expiresAt: expect.any(Date) } },
+			{ upsert: true },
+		);
 		expect(memberModel.findOne).toHaveBeenCalledWith({ memberTelegramId: '987654321' });
 		expect(telegramJwtVerify).not.toHaveBeenCalled();
 	});
 
+	it('does not overwrite an existing member image from a verified Mini App photo', async () => {
+		const initData = createMiniAppInitData({
+			id: 987654321,
+			first_name: 'Golden',
+			photo_url: 'https://example.com/telegram-avatar.png',
+		});
+		const member = {
+			memberStatus: MemberStatus.ACTIVE,
+			memberNick: 'golden',
+			memberImage: 'https://example.com/chosen-avatar.png',
+		};
+		memberModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(member) });
+		authService.createToken.mockResolvedValue('project-jwt');
+
+		await service.telegramMiniAppLogin({ initData });
+
+		expect(member.memberImage).toBe('https://example.com/chosen-avatar.png');
+		expect(memberModel.create).not.toHaveBeenCalled();
+		expect(signupTicketJwt.signAsync).not.toHaveBeenCalled();
+	});
+
 	it('returns the existing Telegram signup ticket flow for a new Mini App identity', async () => {
-		const initData = createMiniAppInitData({ id: 987654321, first_name: 'Golden', last_name: 'Student' });
+		const initData = createMiniAppInitData({
+			id: 987654321,
+			first_name: 'Golden',
+			last_name: 'Student',
+			photo_url: 'https://example.com/telegram-avatar.png',
+		});
 		memberModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
 		signupTicketJwt.signAsync.mockResolvedValue('signup-ticket');
 
@@ -129,21 +164,38 @@ describe('TelegramAuthService', () => {
 				purpose: 'telegram_signup',
 				telegramSubject: '987654321',
 				name: 'Golden Student',
+				picture: 'https://example.com/telegram-avatar.png',
+			}),
+			expect.any(Object),
+		);
+	});
+
+	it('keeps the Mini App signup ticket picture empty when photo_url is unavailable', async () => {
+		const initData = createMiniAppInitData({ id: 987654321, first_name: 'Golden' });
+		memberModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(null) });
+		signupTicketJwt.signAsync.mockResolvedValue('signup-ticket');
+
+		await expect(service.telegramMiniAppLogin({ initData })).resolves.toEqual({
+			requiresNickname: true,
+			signupTicket: 'signup-ticket',
+		});
+		expect(signupTicketJwt.signAsync).toHaveBeenCalledWith(
+			expect.objectContaining({
+				telegramSubject: '987654321',
+				picture: undefined,
 			}),
 			expect.any(Object),
 		);
 	});
 
 	it('rejects tampered Mini App initData before parsing or member lookup', async () => {
-		const initData = new URLSearchParams(
-			createMiniAppInitData({ id: 987654321, first_name: 'Golden' }),
-		);
+		const initData = new URLSearchParams(createMiniAppInitData({ id: 987654321, first_name: 'Golden' }));
 		initData.set('user', JSON.stringify({ id: 111111111, first_name: 'Attacker' }));
 
 		await expect(service.telegramMiniAppLogin({ initData: initData.toString() })).rejects.toBeInstanceOf(
 			UnauthorizedException,
 		);
-		expect(telegramMiniAppSessionModel.create).not.toHaveBeenCalled();
+		expect(telegramMiniAppSessionModel.updateOne).not.toHaveBeenCalled();
 		expect(memberModel.findOne).not.toHaveBeenCalled();
 	});
 
@@ -154,15 +206,46 @@ describe('TelegramAuthService', () => {
 		);
 
 		await expect(service.telegramMiniAppLogin({ initData })).rejects.toBeInstanceOf(UnauthorizedException);
-		expect(telegramMiniAppSessionModel.create).not.toHaveBeenCalled();
+		expect(telegramMiniAppSessionModel.updateOne).not.toHaveBeenCalled();
 		expect(memberModel.findOne).not.toHaveBeenCalled();
 	});
 
-	it('rejects replayed Mini App initData', async () => {
+	it('accepts the same valid Mini App initData repeatedly', async () => {
 		const initData = createMiniAppInitData({ id: 987654321, first_name: 'Golden' });
-		telegramMiniAppSessionModel.create.mockRejectedValue({ code: 11000 });
+		const member = { memberStatus: MemberStatus.ACTIVE, memberNick: 'golden' };
+		memberModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(member) });
+		authService.createToken.mockResolvedValue('project-jwt');
+
+		await expect(service.telegramMiniAppLogin({ initData })).resolves.toEqual({
+			member: { ...member, accessToken: 'project-jwt' },
+			requiresNickname: false,
+		});
+		telegramMiniAppSessionModel.updateOne.mockResolvedValue({ acknowledged: true, matchedCount: 1 });
+		await expect(service.telegramMiniAppLogin({ initData })).resolves.toEqual({
+			member: { ...member, accessToken: 'project-jwt' },
+			requiresNickname: false,
+		});
+		expect(telegramMiniAppSessionModel.updateOne).toHaveBeenCalledTimes(2);
+	});
+
+	it('treats a duplicate-key upsert race for verified Mini App initData as success', async () => {
+		const initData = createMiniAppInitData({ id: 987654321, first_name: 'Golden' });
+		const member = { memberStatus: MemberStatus.ACTIVE, memberNick: 'golden' };
+		telegramMiniAppSessionModel.updateOne.mockRejectedValue({ code: 11000 });
+		memberModel.findOne.mockReturnValue({ exec: jest.fn().mockResolvedValue(member) });
+		authService.createToken.mockResolvedValue('project-jwt');
+
+		await expect(service.telegramMiniAppLogin({ initData })).resolves.toEqual({
+			member: { ...member, accessToken: 'project-jwt' },
+			requiresNickname: false,
+		});
+	});
+
+	it('rejects Mini App initData dated beyond the clock tolerance', async () => {
+		const initData = createMiniAppInitData({ id: 987654321, first_name: 'Golden' }, Math.floor(Date.now() / 1000) + 31);
 
 		await expect(service.telegramMiniAppLogin({ initData })).rejects.toBeInstanceOf(UnauthorizedException);
+		expect(telegramMiniAppSessionModel.updateOne).not.toHaveBeenCalled();
 		expect(memberModel.findOne).not.toHaveBeenCalled();
 	});
 
@@ -173,7 +256,7 @@ describe('TelegramAuthService', () => {
 		await expect(service.telegramMiniAppLogin({ initData: params.toString() })).rejects.toBeInstanceOf(
 			UnauthorizedException,
 		);
-		expect(telegramMiniAppSessionModel.create).not.toHaveBeenCalled();
+		expect(telegramMiniAppSessionModel.updateOne).not.toHaveBeenCalled();
 		expect(memberModel.findOne).not.toHaveBeenCalled();
 	});
 
@@ -201,6 +284,21 @@ describe('TelegramAuthService', () => {
 		expect(memberModel.create.mock.calls[0][0]).not.toHaveProperty('memberPhone');
 		expect(memberModel.create.mock.calls[0][0]).not.toHaveProperty('memberPassword');
 		expect(result.accessToken).toBe('project-jwt');
+	});
+
+	it('creates a Telegram member with an empty image when the verified profile has no picture', async () => {
+		signupTicketJwt.verifyAsync.mockResolvedValue({
+			purpose: 'telegram_signup',
+			telegramSubject: 'telegram-123',
+			name: 'Golden Student',
+		});
+		const member = { memberNick: 'golden', memberImage: '' };
+		memberModel.create.mockResolvedValue(member);
+		authService.createToken.mockResolvedValue('project-jwt');
+
+		await service.completeTelegramSignup({ signupTicket: 'signup-ticket', memberNick: 'golden' });
+
+		expect(memberModel.create).toHaveBeenCalledWith(expect.objectContaining({ memberImage: '' }));
 	});
 
 	it.each(['invalid signature', 'expired token', 'wrong issuer', 'wrong audience'])(

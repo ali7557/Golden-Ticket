@@ -207,12 +207,19 @@ export class TelegramAuthService {
 
 	private async consumeTelegramMiniAppInitData(verifiedData: VerifiedTelegramMiniAppData): Promise<void> {
 		try {
-			await this.telegramMiniAppSessionModel.create({
-				_id: verifiedData.initDataHash,
-				expiresAt: new Date((verifiedData.authDate + this.getMiniAppAuthMaxAgeSeconds()) * 1000),
-			});
+			await this.telegramMiniAppSessionModel.updateOne(
+				{ _id: verifiedData.initDataHash },
+				{
+					$setOnInsert: {
+						expiresAt: new Date((verifiedData.authDate + this.getMiniAppAuthMaxAgeSeconds()) * 1000),
+					},
+				},
+				{ upsert: true },
+			);
 		} catch (err: any) {
-			if (err?.code === 11000) throw new UnauthorizedException(Message.NOT_AUTHENTICATED);
+			// Concurrent upserts for the same verified initData can race on the unique _id.
+			// The existing record already represents the same valid request, so this is successful idempotency.
+			if (err?.code === 11000) return;
 			throw new InternalServerErrorException('Telegram Mini App authentication could not be completed.');
 		}
 	}
