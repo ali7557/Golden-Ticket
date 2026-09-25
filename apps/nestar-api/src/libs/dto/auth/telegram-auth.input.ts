@@ -1,5 +1,5 @@
 import { Field, InputType } from '@nestjs/graphql';
-import { IsNotEmpty, Length } from 'class-validator';
+import { IsNotEmpty, IsString, Length, MaxLength } from 'class-validator';
 
 @InputType()
 export class TelegramLoginInput {
@@ -7,6 +7,15 @@ export class TelegramLoginInput {
 	@Field(() => String)
 	idToken: string;
 }
+@InputType()
+export class TelegramMiniAppLoginInput {
+	@IsString()
+	@IsNotEmpty()
+	@MaxLength(16384)
+	@Field(() => String)
+	initData: string;
+}
+
 @InputType()
 export class CompleteTelegramSignupInput {
 	@IsNotEmpty()
