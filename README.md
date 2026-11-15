@@ -1,3 +1,33 @@
+# Golden Ticket — Backend
+
+**NestJS / GraphQL backend for the Golden Ticket education platform**
+
+**Live website:** https://goldenticket.uz
+
+Golden Ticket is a scholarship and international education discovery platform. This repository contains its backend NestJS monorepo.
+
+## Technology
+TypeScript · NestJS · Apollo GraphQL · MongoDB · Mongoose · JWT
+
+## Application structure
+- `nestar-api`: API application with GraphQL, authentication, and domain modules
+- `nestar-batch`: scheduled and batch workloads
+
+The application identifiers are existing internal names and have not been changed.
+
+## Responsibilities
+- GraphQL APIs and application data access
+- Authentication-related functionality
+- MongoDB data modeling and persistence
+- Scheduled batch processing
+
+## Current development status
+The backend originated from a real-estate project and is being migrated to the Golden Ticket education domain. Some module names and models retain legacy terminology; this documentation does not imply migration is complete.
+
+---
+
+## Original project documentation
+
 # Golden Ticket Backend
 
 Golden Ticket is a NestJS GraphQL monorepo migrated from a real estate platform into a global scholarship discovery platform for international students.
